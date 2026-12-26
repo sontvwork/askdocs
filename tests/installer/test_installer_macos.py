@@ -506,7 +506,7 @@ def test_release_contents(release):
     assert info["sha256"] == hashlib.sha256((release / "AskDocs.zip").read_bytes()).hexdigest()
     names = {unicodedata.normalize("NFC", n) for n in zipfile.ZipFile(release / "AskDocs.zip").namelist()}
     assert {"AskDocs/LICENSE", "AskDocs/installer/Cài đặt.command", "AskDocs/template/.claude/settings.json"} <= names
-    assert not [n for n in names if n.startswith("AskDocs/tests") or "build-base-wiki" in n]
+    assert not [n for n in names if n.startswith("AskDocs/tests") or n == "AskDocs/AGENTS.md"]
 
 
 def test_update_from_obsidian(mac, old_vault, release):

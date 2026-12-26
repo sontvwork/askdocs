@@ -1,5 +1,7 @@
 # Bộ tài liệu mẫu cho nghiệm thu
 
+Số bước trong file này theo [kịch bản nghiệm thu](../../docs/thiet-ke.md#kịch-bản-nghiệm-thu).
+
 Dự án hư cấu: hệ thống đặt phòng của 株式会社蒼波ホテルズ, do Lá Thông Soft phát triển. Tên công ty và tên người đều được đặt ra cho bộ mẫu.
 
 ## Sinh bộ mẫu

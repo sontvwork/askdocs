@@ -30,7 +30,7 @@ uv run --no-project --with pytest pytest tests/installer
 
 Test bộ cài dùng thư mục nhà giả nên không ghi vào máy thật. Thêm `KB_TEST_REAL_NPM=1` phía trước để tải thử gói kết nối thật (khoảng 80 MB).
 
-Test tự động không kiểm được phần AI. Sau khi đổi skill, `template/AGENTS.md` hoặc phiên bản agent, nạp bộ mẫu trong [tests/samples](../tests/samples/README.md) vào một kho mới, hỏi các câu trong [questions.md](../tests/samples/questions.md) và nạp lại sau khi sửa một file.
+Test tự động không kiểm được phần AI. Sau khi đổi skill, `template/AGENTS.md` hoặc phiên bản agent, chạy tay bước 3, 4, 6, 7, 9 của [kịch bản nghiệm thu](thiet-ke.md#kịch-bản-nghiệm-thu).
 
 ## Phát hành bản mới
 
@@ -60,7 +60,7 @@ Ai phát hành được trên repo này thì chạy được code trên máy m�
 
 ### MarkItDown
 
-1. Sửa số phiên bản ở ba chỗ: đầu `scripts/kb.py`, đầu `tests/test_kb.py`, và lệnh test trong file này.
+1. Sửa số phiên bản ở bốn chỗ: đầu `scripts/kb.py`, đầu `tests/test_kb.py`, lệnh test trong file này và trong `AGENTS.md`.
 2. Chạy `tests/test_kb.py`. `kb.py` có bộ đọc Excel riêng dựa trên `DocumentConverter` và `HtmlConverter` của MarkItDown, nên đây là chỗ dễ hỏng nhất.
 3. Nạp bộ mẫu, so báo cáo với bảng trong [tests/samples/README.md](../tests/samples/README.md).
 

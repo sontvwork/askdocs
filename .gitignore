@@ -7,5 +7,4 @@ node_modules/
 /tests/.out/
 /kb-tools.zip
 /dist/
-/build-base-wiki.md
 /.obsidian/

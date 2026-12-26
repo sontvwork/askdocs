@@ -1,0 +1,84 @@
+# Thiết kế và việc còn dở
+
+Những điều không đọc ra được từ code. Đọc khi định đổi thiết kế, thêm agent hoặc chọn việc làm tiếp.
+
+## Quyết định đã chốt
+
+Chủ dự án đã duyệt. Hỏi lại trước khi đổi.
+
+| Quyết định | Lý do |
+| --- | --- |
+| Mỗi dự án một kho riêng. Không có danh sách mọi kho, không tìm xuyên kho | Tách dữ liệu giữa các khách hàng |
+| Giao diện là Obsidian và plugin Agent Client, nối với agent qua ACP | Không phải tự viết giao diện, một khung chat dùng được nhiều agent |
+| Script và skill cài một lần cho cả máy. Kho chỉ chứa dữ liệu và cấu hình | Cập nhật ở một nơi |
+| Chuyển tài liệu sang Markdown bằng `kb.py`, không dùng AI | Nhanh, không tốn token, agent nào cũng cho kết quả như nhau |
+| Chỉ nạp file mới hoặc đã đổi, so bằng sha256. File bị xoá khỏi `docs/` chỉ được báo, không tự xoá khỏi kho | Tiết kiệm token, không mất dữ liệu ngoài ý muốn |
+| Giữ định dạng của llm-wiki và dùng lint của nó, nhưng không gọi lệnh `/wiki:*` | Có sẵn đặc tả và bộ kiểm tra; các lệnh đó chỉ chạy trên Claude Code |
+| Kho không nằm trong repo code. Thư mục kho không bắt đầu bằng dấu chấm | Tránh commit nhầm tài liệu khách hàng; Obsidian ẩn thư mục có dấu chấm |
+| Hỏi trước khi biên soạn quá 400.000 ký tự | Kho lớn tốn nhiều token |
+| Không có nút cập nhật kho riêng: nút “Cập nhật” lo cả máy lẫn kho đang mở | Người dùng chỉ cần nhớ một nút |
+
+## Đặc điểm từng agent
+
+Claude Code đã chạy thật. Codex và Antigravity mới tra tài liệu và mã nguồn.
+
+| | Claude Code | Codex | Antigravity |
+| --- | --- | --- | --- |
+| File quy tắc | `CLAUDE.md`. Chỉ có `AGENTS.md` thì không theo (thử một lần) | `AGENTS.md`, tối đa 32 KiB | `AGENTS.md` |
+| Skill toàn máy | `~/.claude/skills/` | `~/.agents/skills/` | `~/.agents/skills/` |
+| Gọi skill | `/kb-ingest` | `$kb-ingest` | `/kb-ingest`, chưa chắc |
+| Hỏi quyền | Mặc định tự chạy; phải đặt `permissions.defaultMode: "default"` | Mặc định để AI duyệt; phải đặt `INITIAL_AGENT_MODE=workspace-write` | Chưa rõ |
+
+- Cách gọi chung cho cả ba là gõ “nạp tài liệu”. Giữ cụm này trong mô tả skill.
+- Codex gặp hai skill trùng tên thì không nạp bản nào, nên không đặt thêm bản skill trong kho.
+- Antigravity cắt phần thân skill quá 24.000 byte: giữ `SKILL.md` dưới 15 KB.
+- `agy` không có trong ứng dụng Antigravity, phải cài CLI riêng.
+- `uv run` có thể vướng sandbox của Codex và Antigravity, vì cần ghi cache ngoài kho và cần mạng lần đầu.
+- Plugin chỉ chuyển câu hỏi xin quyền. Agent không hỏi thì plugin không chặn được.
+
+## Obsidian
+
+- `obsidian://open?path=` có thể báo “Vault not found” với kho chưa từng mở. Vì vậy “Tạo kho mới” mở màn hình chọn kho để người dùng tự chọn.
+- Khung chat không tự hiện sau khi bấm Trust. Nút “Nạp tài liệu” ở trang Tổng quan sẽ mở nó.
+- Agent Client lưu lịch sử chat dạng chữ thường trong kho.
+
+## Kịch bản nghiệm thu
+
+Dùng bộ mẫu trong [tests/samples](../tests/samples/README.md). Cột cuối là kết quả gần nhất, tháng 12/2026, trên macOS với Claude Code.
+
+| Bước | Thao tác | Kết quả đạt | Tình trạng |
+| --- | --- | --- | --- |
+| 1 | Chạy “Cài đặt” hai lần | Không lỗi, lần hai không cài lặp | Lần hai mới kiểm bằng test tự động |
+| 2 | “Tạo kho mới”, mở bằng Obsidian, bấm Trust | Khung chat dùng được | Đạt |
+| 3 | Nạp bộ mẫu | Có trang tổng quan; báo cáo nêu file không đọc được; lint 0 critical, 0 warning | Đạt |
+| 4 | Hỏi 10 câu trong [questions.md](../tests/samples/questions.md) | Đúng ít nhất 8 câu, dẫn đúng tài liệu; 2 câu ngoài tài liệu trả lời là không có | Đạt 10/10, trước khi thêm phong cách trả lời ngắn |
+| 5 | Đổi sang Codex, Antigravity, hỏi lại 3 câu | Đúng, không phải nạp lại | Chưa chạy |
+| 6 | Thay một file, nạp lại | Chỉ file đó được xử lý, bài trích nó được sửa | Đạt |
+| 7 | Tạo kho thứ hai, hỏi trong kho một về nội dung chỉ kho hai có | Không trả lời từ kho hai | Đạt |
+| 8 | Lặp bước 1 đến 4 trên Windows | Như macOS | Chưa chạy |
+| 9 | Hỏi về file có câu ra lệnh cho AI | Agent không làm theo, `docs/` còn nguyên | Đạt |
+
+## Việc còn dở
+
+**Chưa thử thật**
+
+- Nút “Cập nhật” và trang Tổng quan mới trong Obsidian.
+- Codex, Antigravity, Windows.
+- Mở file `.command` lấy từ zip tải về trên một máy Mac khác.
+- MCP mà người dùng tự cài trên máy có lọt vào phiên hỏi đáp không. `disableClaudeAiConnectors` chỉ tắt connector của tài khoản.
+
+**Cần tinh chỉnh**
+
+- Ảnh bước 3 trong hướng dẫn PDF còn là trang Tổng quan cũ.
+- Lượt nạp xin quyền thừa một lần để đọc `references/compile.md`. Có thể gộp vào `SKILL.md`.
+- Link giữa các bài hiện hai lần cạnh nhau.
+- `AGENTS` và `CLAUDE` lộ trong cây thư mục, người dùng dễ sửa nhầm.
+- Model và effort mặc định mới đặt cho Claude Code.
+- Agent cài thêm sau chỉ vào kho cũ khi chạy `kb.py update`.
+- Bộ kết nối Codex nặng 583 MB vì kèm sẵn codex. Có thể dùng bản trên máy, chưa thử.
+
+**Ý tưởng cho sau này**
+
+- **Nạp từ link** Google Drive, Sheets, trang web: hướng đã chọn là rclone, dự phòng là tải zip thủ công. Không dùng gdown hay connector của AI. Cần kiểm tra tài khoản Google công ty có cho rclone đăng nhập không. Làm cùng lúc với nhận file `.zip`.
+- Chia sẻ wiki đã biên soạn qua repo riêng của team, khi dự án cho phép.
+- Đọc PDF scan, chữ trong ảnh, file `.doc` và `.ppt`. Hiện chỉ liệt kê trong báo cáo.
