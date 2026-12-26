@@ -1,0 +1,9 @@
+{
+  "model": "sonnet",
+  "effortLevel": "low",
+  "availableModels": ["fable", "opus", "sonnet", "haiku"],
+  "permissions": {
+    "defaultMode": "default"
+  },
+  "disableClaudeAiConnectors": true
+}

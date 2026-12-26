@@ -1,0 +1,20 @@
+.askdocs-update {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  border-radius: var(--radius-s);
+  padding: 0 var(--size-4-2);
+  font-weight: var(--font-semibold);
+}
+.status-bar-item.askdocs-update:hover {
+  background: var(--interactive-accent-hover);
+  color: var(--text-on-accent);
+}
+.askdocs-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--size-4-2);
+  margin-top: var(--size-4-3);
+}
+.askdocs-text {
+  white-space: pre-line;
+}

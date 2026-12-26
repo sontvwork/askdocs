@@ -1,0 +1,7 @@
+obsidian-agent-client
+Copyright 2025-2026 RAIT-09
+
+Modified by AskDocs: in main.js, the check that shows "Agent Update Available"
+and "Package Migration Required" (function T0) now returns early. The agent
+adapters are installed and updated by the AskDocs installer in ~/.kb, so the
+suggested "npm install -g" command would not update the copy in use.

@@ -1,0 +1,13 @@
+{
+  "main": {
+    "id": "kbmain", "type": "split", "direction": "vertical",
+    "children": [{
+      "id": "kbtabs", "type": "tabs",
+      "children": [{
+        "id": "kbhome", "type": "leaf",
+        "state": {"type": "markdown", "state": {"file": "Tổng quan.md", "mode": "preview", "source": false}}
+      }]
+    }]
+  },
+  "active": "kbhome"
+}

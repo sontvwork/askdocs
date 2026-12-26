@@ -1,0 +1,23 @@
+{
+  "presetAgents": {
+    "claude-code-acp": { "command": "claude-agent-acp", "args": [], "env": [], "enabled": true, "apiKeySecretId": "" },
+    "codex-acp": { "command": "codex-acp", "args": [], "env": [], "enabled": true, "apiKeySecretId": "" },
+    "antigravity-cli": { "command": "agy", "args": ["acp"], "env": [], "enabled": true, "apiKeySecretId": "" },
+    "gemini-cli": { "enabled": false },
+    "mistral-vibe": { "enabled": false },
+    "opencode": { "enabled": false },
+    "kiro-cli": { "enabled": false },
+    "hermes-agent": { "enabled": false },
+    "pi-acp": { "enabled": false },
+    "grok-build": { "enabled": false },
+    "bob-acp": { "enabled": false }
+  },
+  "customAgents": [],
+  "defaultAgentId": "claude-code-acp",
+  "autoAllowPermissions": false,
+  "autoMentionActiveNote": false,
+  "nodePath": "",
+  "windowsWslMode": false,
+  "chatViewLocation": "right-tab",
+  "debugMode": false
+}

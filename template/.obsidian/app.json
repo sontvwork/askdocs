@@ -1,0 +1,10 @@
+{
+  "showUnsupportedFiles": true,
+  "defaultViewMode": "preview",
+  "alwaysUpdateLinks": true,
+  "newLinkFormat": "relative",
+  "useMarkdownLinks": true,
+  "newFileLocation": "folder",
+  "newFileFolderPath": "notes",
+  "propertiesInDocument": "hidden"
+}

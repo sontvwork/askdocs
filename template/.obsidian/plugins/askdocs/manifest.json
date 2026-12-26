@@ -1,0 +1,10 @@
+{
+  "id": "askdocs",
+  "name": "AskDocs",
+  "version": "0.3.0",
+  "minAppVersion": "1.8.7",
+  "description": "Báo khi AskDocs có bản mới và cập nhật ngay trong Obsidian.",
+  "author": "sontvwork",
+  "authorUrl": "https://github.com/sontvwork/askdocs",
+  "isDesktopOnly": true
+}

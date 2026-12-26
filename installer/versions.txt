@@ -1,0 +1,9 @@
+# Phiên bản của bộ cài. Script macOS và Windows cùng đọc file này: mỗi dòng TÊN=giá trị.
+KIT=0.3.0
+NODE_MIN=22
+NODE_LTS=24
+CLAUDE_ACP=0.119.2
+CLAUDE_MIN=2.1.327
+CLAUDE_NEW=2.1.354
+CODEX_ACP=2.18.0
+AGY_MIN=1.5.30
