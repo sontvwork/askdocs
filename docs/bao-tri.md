@@ -1,6 +1,6 @@
 # Bảo trì AskDocs
 
-Cho người sửa code. Người dùng đọc [README](../README.md) và [hướng dẫn một trang](huong-dan.pdf).
+Cho người sửa code. Người dùng đọc [README](../README.md) và [hướng dẫn cài đặt](cai-dat.pdf), [hướng dẫn sử dụng](su-dung.pdf).
 
 ## Cấu trúc
 
@@ -133,10 +133,10 @@ Sửa `installer/versions.txt`; script macOS và Windows cùng đọc file này.
 
 ## Sửa hướng dẫn
 
-Sửa `docs/huong-dan.html`, rồi xuất lại PDF và kiểm tra vẫn vừa một trang:
+Có hai bản, mỗi bản vừa một trang: `docs/cai-dat.html` và `docs/su-dung.html`. Chỉ ghi việc người dùng phải tự làm; việc đã tự động thì không ghi. Bản sử dụng còn được chép vào kho mẫu, để mở từ trang Home Page. Sửa xong, xuất lại PDF:
 
 ```bash
-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --user-data-dir="$(mktemp -d)" --no-pdf-header-footer --print-to-pdf="$PWD/docs/huong-dan.pdf" "file://$PWD/docs/huong-dan.html"
+for n in cai-dat su-dung; do "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --user-data-dir="$(mktemp -d)" --no-pdf-header-footer --print-to-pdf="$PWD/docs/$n.pdf" "file://$PWD/docs/$n.html"; done; cp docs/su-dung.pdf "template/Hướng dẫn sử dụng.pdf"
 ```
 
 Ảnh chụp từ kho mẫu với dữ liệu hư cấu. Không chụp kho thật của dự án.

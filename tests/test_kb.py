@@ -334,6 +334,13 @@ def test_plugin_is_the_release_plus_our_patches():
         "54f7bf9ce7748590b8288b94ed165982c1e0e37a3657bfe2400218d442f0b4db"
 
 
+def test_template_ships_the_usage_guide():
+    name = "Hướng dẫn sử dụng.pdf"
+    assert (REAL / name).read_bytes() == (REPO / "docs/su-dung.pdf").read_bytes()  # xuất lại thì nhớ chép sang
+    assert f"](<{name}>)" in (REAL / "Home Page.md").read_text("utf-8")
+    assert f'[data-path="{name}"]' in (REAL / ".obsidian/plugins/askdocs/styles.css").read_text("utf-8")
+
+
 def test_template_claude_settings():
     s = json.loads((REAL / ".claude/settings.json").read_text("utf-8"))
     assert (s["model"], s["effortLevel"]) == ("sonnet", "low")

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<!-- Nguồn của docs/su-dung.pdf. Cách xuất lại PDF: xem docs/bao-tri.md, mục “Sửa hướng dẫn”. -->
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AskDocs: sử dụng</title>
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 12pt/1.4 -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #1f2328; background: #fff; }
+  main { max-width: 210mm; margin: 0 auto; padding: 11mm 13mm 8mm; }
+  h1 { font-size: 21pt; line-height: 1.2; margin: 0 0 4mm; }
+  h2 { font-size: 13.5pt; line-height: 1.3; margin: 0 0 1.5mm; }
+  p { margin: 0 0 2mm; }
+  section { margin-bottom: 5mm; }
+  .n { display: inline-block; min-width: 7mm; height: 7mm; margin-right: 2mm; border-radius: 50%; background: #6a45f5; color: #fff; font-size: 11.5pt; text-align: center; line-height: 7mm; }
+  img { display: block; max-width: 100%; border: 1px solid #d0d7de; border-radius: 1.5mm; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 7mm; }
+  .note { padding: 2.5mm 4mm; background: #f3f0ff; border-radius: 1.5mm; }
+  .note p { margin: 0; }
+  table { width: 100%; border-collapse: collapse; }
+  td { padding: 1.8mm 2mm; border-top: 1px solid #d0d7de; vertical-align: top; }
+  td:first-child { width: 38%; font-weight: 600; }
+  @media screen and (max-width: 640px) { .two { grid-template-columns: 1fr; } }
+  @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>AskDocs: sử dụng</h1>
+  <div class="two">
+  <section>
+    <h2><span class="n">1</span>Kéo file vào <b>📥 Source Docs</b></h2>
+    <p>Word, Excel, PowerPoint, PDF, Markdown, CSV.</p>
+    <img src="images/3-tai-lieu.jpg" style="height: 36mm" alt="Thư mục Source Docs ở cột trái">
+  </section>
+
+  <section>
+    <h2><span class="n">2</span>Bấm <b>🚀 Nạp tài liệu</b></h2>
+    <p>Nút nằm ở Home Page. AI xin phép thì đọc dòng đầu, bấm <b>Đồng ý</b>. Chờ AI báo xong.</p>
+    <img src="images/4-nap.jpg" alt="Nút Nạp tài liệu ở Home Page">
+  </section>
+  </div>
+
+  <section>
+    <h2><span class="n">3</span>Đọc trong <b>📖 Wiki</b>, hỏi ở khung chat</h2>
+    <p>Bấm tên tài liệu trong câu trả lời để kiểm tra lại.</p>
+    <img src="images/5-hoi.jpg" alt="Bài wiki ở giữa, câu hỏi và câu trả lời ở khung chat">
+  </section>
+
+  <table>
+    <tr><td>Tài liệu có bản mới</td><td>Chép đè file cũ, bấm <b>Nạp tài liệu</b>.</td></tr>
+    <tr><td>Giữ lại câu trả lời</td><td>Gõ “lưu câu này vào notes”.</td></tr>
+    <tr><td>Ghi chú riêng</td><td>Viết trong <b>📝 Notes</b>. Đừng sửa bài Wiki, lần nạp sau có thể ghi đè.</td></tr>
+    <tr><td>Đổi AI</td><td>Khung chat → <b>⋮</b> → <b>Switch agent</b>.</td></tr>
+    <tr><td>Mất khung chat</td><td>Bấm biểu tượng robot ở mép trái.</td></tr>
+    <tr><td>File không đọc được</td><td>Ảnh, PDF scan, .doc, .ppt. Lưu lại thành .docx, .pptx hoặc PDF có chữ.</td></tr>
+  </table>
+</main>
+</body>
+</html>

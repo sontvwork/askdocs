@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<!-- Nguồn của docs/cai-dat.pdf. Cách xuất lại PDF: xem docs/bao-tri.md, mục “Sửa hướng dẫn”. -->
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AskDocs: cài đặt</title>
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 12pt/1.4 -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #1f2328; background: #fff; }
+  main { max-width: 210mm; margin: 0 auto; padding: 11mm 13mm 8mm; }
+  h1 { font-size: 21pt; line-height: 1.2; margin: 0 0 4mm; }
+  h2 { font-size: 13.5pt; line-height: 1.3; margin: 0 0 1.5mm; }
+  p { margin: 0 0 2mm; }
+  section { margin-bottom: 5mm; }
+  .n { display: inline-block; min-width: 7mm; height: 7mm; margin-right: 2mm; border-radius: 50%; background: #6a45f5; color: #fff; font-size: 11.5pt; text-align: center; line-height: 7mm; }
+  img { display: block; max-width: 100%; border: 1px solid #d0d7de; border-radius: 1.5mm; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 7mm; }
+  .note { padding: 2.5mm 4mm; background: #f3f0ff; border-radius: 1.5mm; }
+  .note p { margin: 0; }
+  table { width: 100%; border-collapse: collapse; }
+  td { padding: 1.8mm 2mm; border-top: 1px solid #d0d7de; vertical-align: top; }
+  td:first-child { width: 38%; font-weight: 600; }
+  @media screen and (max-width: 640px) { .two { grid-template-columns: 1fr; } }
+  @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>AskDocs: cài đặt</h1>
+  <section class="note"><p><b>Cần có trước:</b> Obsidian, và một trong ba đã đăng nhập: Claude Code, Codex hoặc Antigravity CLI.</p></section>
+
+  <section>
+    <h2><span class="n">1</span>Cài đặt (một lần cho mỗi máy)</h2>
+    <p>Tải <b>AskDocs.zip</b> ở <a href="https://github.com/sontvwork/askdocs/releases/latest">github.com/sontvwork/askdocs</a> → giải nén → mở thư mục <b>installer</b> → bấm đúp <b>Cài đặt</b>.</p>
+    <p>Được hỏi cài uv hoặc Node.js thì đồng ý.<br>Mac chặn file? System Settings → Privacy &amp; Security → <b>Open Anyway</b>.</p>
+  </section>
+
+  <section>
+    <h2><span class="n">2</span>Tạo kho (mỗi dự án một kho)</h2>
+    <p>Trên Desktop, bấm đúp <b>Tạo kho mới</b> → đặt tên → <b>Tạo kho</b>.</p>
+  </section>
+
+  <section>
+    <h2><span class="n">3</span>Mở kho</h2>
+    <p>Ở dòng <b>Open folder as vault</b>, bấm <b>Open</b>.</p>
+    <img src="images/1-mo-kho.jpg" style="width: 108mm" alt="Nút Open ở dòng Open folder as vault">
+  </section>
+
+  <section>
+    <h2><span class="n">4</span>Dán đường dẫn kho (đã chép sẵn)</h2>
+    <div class="two">
+      <p><b>Mac:</b> Cmd+Shift+G → Cmd+V → Enter → <b>Open</b>.</p>
+      <p><b>Windows:</b> Ctrl+V vào ô <b>Folder</b> → <b>Select Folder</b>.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">5</span>Bật khung chat</h2>
+    <p>Bấm <b>Trust author and enable plugins</b>. Đóng Settings.</p>
+    <img src="images/2-trust.jpg" style="width: 118mm" alt="Nút Trust author and enable plugins">
+  </section>
+</main>
+</body>
+</html>

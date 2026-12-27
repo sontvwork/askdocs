@@ -88,7 +88,6 @@ Dùng bộ mẫu trong [tests/samples](../tests/samples/README.md). Cột cuối
 
 **Cần tinh chỉnh**
 
-- Ảnh bước 3 và 4 trong hướng dẫn PDF còn là giao diện cũ (câu lệnh nạp, trích dẫn).
 - Model và effort mặc định mới đặt cho Claude Code.
 - Agent cài thêm sau chỉ vào kho cũ khi chạy `kb.py update`.
 - Bộ kết nối Codex nặng 583 MB vì kèm sẵn codex. Có thể dùng bản trên máy, chưa thử.

@@ -8,5 +8,6 @@
 /scripts/local.sh export-ignore
 /docs/bao-tri.md export-ignore
 /docs/thiet-ke.md export-ignore
-/docs/huong-dan.html export-ignore
+/docs/cai-dat.html export-ignore
+/docs/su-dung.html export-ignore
 /docs/images export-ignore

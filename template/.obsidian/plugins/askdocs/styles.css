@@ -19,9 +19,11 @@
   white-space: pre-line;
 }
 
-/* File quy tắc cho AI ở gốc kho: ẩn khỏi cây thư mục để không bị sửa nhầm. AI vẫn đọc bình thường. */
+/* File quy tắc cho AI ở gốc kho: ẩn khỏi cây thư mục để không bị sửa nhầm. AI vẫn đọc bình thường.
+   File hướng dẫn mở bằng link ở trang Home Page. */
 .nav-file:has(> .nav-file-title[data-path="AGENTS.md"]),
 .nav-file:has(> .nav-file-title[data-path="CLAUDE.md"]),
+.nav-file:has(> .nav-file-title[data-path="Hướng dẫn sử dụng.pdf"]),
 /* Dữ liệu máy. Riêng kb/wiki được main.js đưa ra gốc cây; không đưa được thì đọc qua link ở trang Home Page */
 .nav-folder:has(> .nav-folder-title[data-path="kb"]),
 /* Mục lục dành cho AI. Trang “Danh mục các bài” (kb/wiki/_index.md) là cho người đọc nên vẫn hiện */

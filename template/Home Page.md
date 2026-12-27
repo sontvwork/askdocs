@@ -34,3 +34,4 @@ Mở mục **📖 Wiki** ở đầu cột bên trái để xem tất cả các b
 | 🔍 Tìm một bài | Bấm **Ctrl + O** (máy Mac: **Cmd + O**), gõ tên bài |
 | ✏️ Viết ghi chú riêng | Viết trong **📝 Notes**. Đừng sửa bài wiki, lần nạp sau có thể ghi đè |
 | 🖼️ Nạp ảnh, PDF scan, `.doc`, `.ppt` | Lưu lại thành `.docx`, `.pptx` hoặc PDF có chữ |
+| ❓ Xem lại cách dùng | Mở [Hướng dẫn sử dụng](<Hướng dẫn sử dụng.pdf>) |
