@@ -1,7 +1,7 @@
 {
   "id": "askdocs",
   "name": "AskDocs",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "minAppVersion": "1.8.7",
   "description": "Cập nhật AskDocs ngay trong Obsidian, giúp khung chat hiện tiếng Việt và link luôn mở đúng file.",
   "author": "sontvwork",
