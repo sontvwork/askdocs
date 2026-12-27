@@ -106,6 +106,17 @@ const ERRORS = [
   [/(?:)/, "AI gặp lỗi", `Thử gửi lại. Nếu vẫn lỗi: ${NEW_CHAT.toLowerCase()}`],
 ];
 
+const WIKI = "kb/wiki";
+/** Tên hiện của các mục ở gốc kho. Tên thật trên máy giữ nguyên; `docs` là tên cũ của `source-docs` */
+const TOP = { [WIKI]: "📖 Wiki", notes: "📝 Notes", "source-docs": "📥 Source Docs", docs: "📥 Docs", "Home Page.md": "🏠 Home Page" };
+/** Tên và thứ tự các nhóm bài trong cây thư mục, giống SHELVES trong scripts/kb.py */
+const SHELVES = {
+  topics: "🧭 Luồng, màn hình, tính năng",
+  concepts: "📘 Khái niệm, quy tắc",
+  references: "🗂️ Bảng tra cứu",
+  theses: "💡 Nhận định",
+};
+
 const slashes = (p) => p.replace(/\\/g, "/").replace(/\/+$/, "").normalize("NFC");
 
 /** Lệnh của AskDocs mà AI đang xin chạy: "ingest", "check", hoặc rỗng nếu là lệnh khác.
@@ -212,6 +223,9 @@ module.exports = class AskDocs extends Plugin {
     this.app.workspace.onLayoutReady(() => {
       this.check();
       this.watchChat();
+      this.showWiki();
+      this.registerEvent(this.app.workspace.on("layout-change", () => this.showWiki()));
+      this.registerEvent(this.app.metadataCache.on("resolved", () => this.refreshWiki()));
     });
     this.registerInterval(window.setInterval(() => this.check(), EVERY));
   }
@@ -219,6 +233,7 @@ module.exports = class AskDocs extends Plugin {
   onunload() {
     if (this.notice) this.notice.hide();
     document.body.removeClass("askdocs-show-steps");
+    this.hideWiki();
   }
 
   /** Dùng khi cần xem AI đã đọc gì, đang ở chế độ nào. Mở lại Obsidian thì trở về ẩn. */
@@ -266,6 +281,116 @@ module.exports = class AskDocs extends Plugin {
     const source = this.sourceOf(el), text = translate(source);
     this.shown.set(el, { source, text });
     if (el.textContent !== text && el.firstChild) el.firstChild.nodeValue = text;
+  }
+
+  /** Các cây thư mục đang mở. Obsidian không có API cho cây này, nên thiếu phần nào mình dựa vào thì bỏ qua:
+   *  khi đó styles.css vẫn ẩn cả kb, người dùng đọc wiki qua trang Home Page. */
+  trees() {
+    return this.app.workspace.getLeavesOfType("file-explorer").map((leaf) => leaf.view)
+      .filter((v) => v.fileItems && typeof v.getSortedFolderItems === "function" && typeof v.requestSort === "function");
+  }
+
+  /** Đưa kb/wiki ra gốc cây với tên tiếng Việt, đặt tên hiện cho các mục ở gốc. Chỉ đổi cách hiện, không đổi file.
+   *  Hàm thay thế gắn thẳng vào từng đối tượng, xoá đi là Obsidian trở về như cũ. */
+  showWiki() {
+    for (const view of this.trees()) {
+      if (Object.hasOwn(view, "getSortedFolderItems")) continue;
+      view.getSortedFolderItems = (folder) => {
+        const items = Object.getPrototypeOf(view).getSortedFolderItems.call(view, folder);
+        try {
+          const shown = this.arrange(view, folder, items);
+          for (const item of shown) this.nameItem(item);
+          return shown;
+        } catch (e) {
+          console.error("AskDocs", e);
+          return items;
+        }
+      };
+      this.searchByName(view.tree);
+      view.requestSort();
+    }
+  }
+
+  hideWiki() {
+    for (const view of this.trees()) {
+      if (!Object.hasOwn(view, "getSortedFolderItems")) continue;
+      delete view.getSortedFolderItems;
+      if (view.tree) delete view.tree.setSearchFilter;
+      for (const item of Object.values(view.fileItems)) {
+        if (!Object.hasOwn(item, "updateTitle")) continue;
+        delete item.updateTitle;
+        item.updateTitle();
+      }
+      view.requestSort();
+    }
+  }
+
+  /** Bài mới viết hoặc đổi tiêu đề: Obsidian đọc xong frontmatter thì mới biết tên. */
+  refreshWiki() {
+    for (const view of this.trees()) {
+      let changed = false;
+      for (const [file, item] of Object.entries(view.fileItems)) {
+        if (!file.startsWith(WIKI) || !Object.hasOwn(item, "updateTitle") || view.fileBeingRenamed === item.file) continue;
+        const before = item.innerEl.textContent;
+        item.updateTitle();
+        changed = changed || item.innerEl.textContent !== before;
+      }
+      if (changed) view.requestSort();
+    }
+  }
+
+  /** Các mục con của một thư mục, theo thứ tự hiện trong cây. */
+  arrange(view, folder, items) {
+    const wiki = view.fileItems[WIKI];
+    if (!wiki) return items;
+    const shelves = Object.keys(SHELVES).map((name) => view.fileItems[`${WIKI}/${name}`]).filter(Boolean);
+    const empty = shelves.filter((s) => !s.file.children.some((f) => f.name !== "_index.md"));
+    if (folder.path === "/") return [wiki, ...items];
+    // Nhóm chưa có bài nằm lại trong kb, là thư mục bị ẩn
+    if (folder.path === "kb") return [...items.filter((i) => i !== wiki), ...empty];
+    if (folder.path === WIKI) {
+      const first = [view.fileItems[`${WIKI}/_index.md`], ...shelves].filter((i) => i && !empty.includes(i));
+      return [...first, ...items.filter((i) => !first.includes(i) && !empty.includes(i))];
+    }
+    if (!folder.path.startsWith(WIKI + "/") || view.sortOrder !== "alphabetical") return items;
+    const rank = (i) => (i.file.name === "overview.md" ? 0 : 1);
+    const name = (i) => this.treeName(i.file) || i.file.name;
+    return [...items].sort((a, b) => rank(a) - rank(b) || name(a).localeCompare(name(b), "vi", { numeric: true }));
+  }
+
+  /** Tên hiện trong cây; null nghĩa là để nguyên tên file. */
+  treeName(file) {
+    // Kho đã có source-docs thì docs là thư mục riêng của người dùng
+    if (Object.hasOwn(TOP, file.path)) return file.path === "docs" && this.app.vault.getAbstractFileByPath("source-docs") ? null : TOP[file.path];
+    if (file.path === WIKI + "/_index.md") return "Danh mục các bài";
+    if (!file.path.startsWith(WIKI + "/")) return null;
+    if (file.children) return SHELVES[file.path.slice(WIKI.length + 1)] || null;
+    const title = this.app.metadataCache.getFileCache(file)?.frontmatter?.title;
+    return title ? String(title).normalize("NFC") : null;
+  }
+
+  /** Không thay getTitle: khi đổi tên, người dùng phải thấy tên file thật. */
+  nameItem(item) {
+    if (Object.hasOwn(item, "updateTitle") || !item.innerEl) return;
+    if (!item.file.path.startsWith(WIKI) && !this.treeName(item.file)) return;
+    item.updateTitle = () => {
+      Object.getPrototypeOf(item).updateTitle.call(item);
+      const name = this.treeName(item.file);
+      if (name) item.innerEl.textContent = name;
+    };
+    item.updateTitle();
+  }
+
+  /** Ô tìm của cây chỉ so với đường dẫn file; cho nó so thêm với tên đang hiện. */
+  searchByName(tree) {
+    if (!tree || typeof tree.setSearchFilter !== "function") return;
+    tree.setSearchFilter = (matches) => {
+      const byName = (item) => {
+        const name = item.file && this.treeName(item.file);
+        return !!name && matches(Object.create(item, { file: { value: Object.create(item.file, { path: { value: name } }) } }));
+      };
+      Object.getPrototypeOf(tree).setSearchFilter.call(tree, matches && ((item) => matches(item) || byName(item)));
+    };
   }
 
   /** Link trong khung chat do AI viết nên có thể sai, mà bấm vào link sai thì Obsidian tạo một ghi chú rỗng.

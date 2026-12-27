@@ -12,7 +12,7 @@
 Workspace có source-docs/ (tài liệu gốc), notes/ (ghi chú tay) và kb/ (kho, có kb/config.md).
 Workspace tạo bằng bản 0.3.1 trở về trước dùng docs/ thay cho source-docs/ và vẫn chạy bình thường.
 ingest đọc source-docs/, ghi kb/, không đọc hay ghi gì ngoài workspace.
-check chạy sau khi biên soạn: gộp link bị ghi hai lần, dựng lại index của kb/wiki/, chạy lint, đối chiếu nguồn của từng bài.
+check chạy sau khi biên soạn: gộp link bị ghi hai lần, thêm tiêu đề vào aliases, dựng lại index của kb/wiki/, chạy lint, đối chiếu nguồn của từng bài.
 
 update thay quy tắc, plugin và cấu hình của workspace bằng bản trong template; source-docs/, kb/, notes/ giữ nguyên.
 
@@ -356,6 +356,7 @@ def write_index(d: Path, title: str, desc: str, extra: str = "", children: list[
     write(d / "_index.md", body)
 
 
+# Cây thư mục trong Obsidian dùng cùng các tên này: SHELVES trong plugin askdocs
 SHELVES = {"topics": "🧭 Luồng, màn hình, tính năng", "concepts": "📘 Khái niệm, quy tắc",
            "references": "🗂️ Bảng tra cứu", "theses": "💡 Nhận định"}
 
@@ -539,7 +540,7 @@ def cmd_update(folder: str) -> dict:
             die(f"liên kết trỏ ra ngoài workspace, không ghi: {ws / rel}")
     docs = docs_of(ws)
     # Quy tắc và trang Home Page phải gọi đúng tên thư mục mà workspace này đang có
-    ours = {rel: f.read_bytes().replace(DOCS.encode(), docs.encode()) if "/" not in rel and rel.endswith(".md") else f.read_bytes()
+    ours = {rel: f.read_bytes().replace(DOCS.encode(), docs.encode()).replace(b"Source Docs", b"Source Docs" if docs == DOCS else b"Docs") if "/" not in rel and rel.endswith(".md") else f.read_bytes()
             for rel, f in files.items()}
     try:
         known = read_dict(ws / ".askdocs/files.json")
@@ -830,6 +831,29 @@ def single_links(ws: Path, kb: Path):
             replace(f, new)
 
 
+def title_aliases(ws: Path, kb: Path):
+    """Ghi tiêu đề vào `aliases`: ô mở nhanh của Obsidian tìm theo tên file và aliases, không tìm theo `title`."""
+    for f in article_files(kb):
+        m = front(f)
+        title, names = m.get("title"), m.get("aliases") or []
+        names = [str(n) for n in (names if isinstance(names, list) else [names])]
+        if not title or isinstance(title, list) or str(title) in names or front_faults(f) or not inside(ws, f):
+            continue
+        try:
+            lines = f.read_bytes().decode("utf-8").splitlines(keepends=True)
+        except UnicodeDecodeError:
+            continue
+        end = next((n for n, x in enumerate(lines[1:], 1) if x.rstrip("\r\n") == "---"), 0)
+        if not end:
+            continue  # lint sẽ báo lỗi này
+        at = next((n for n in range(1, end) if re.match(r"aliases\s*:", lines[n])), end)
+        after = at + (at < end)
+        while after < end and re.match(r"\s*(-\s|$)", lines[after]):  # danh sách cũ viết nhiều dòng
+            after += 1
+        new = "aliases: " + json.dumps([str(title), *names], ensure_ascii=False) + lines[0][3:]
+        replace(f, "".join([*lines[:at], new, *lines[after:]]).encode("utf-8"))
+
+
 def cmd_check(folder: str) -> dict:
     ws = open_workspace(folder)
     kb = ws / "kb"
@@ -838,6 +862,7 @@ def cmd_check(folder: str) -> dict:
         die("không thấy script lint llm-wiki-lint/llm-wiki cạnh kb.py")
     ensure_layout(kb)
     single_links(ws, kb)
+    title_aliases(ws, kb)
     refresh_wiki(kb)
     refresh_indexes(kb, *names_of(ws), checked=True)
     report = run_lint(kb, lint.resolve())
