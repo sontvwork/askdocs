@@ -82,7 +82,7 @@ def snapshot(d: Path) -> dict:
 
 
 def put(ws: Path, rel: str, data) -> Path:
-    f = ws / "docs" / rel
+    f = ws / "source-docs" / rel
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_bytes(data.encode("utf-8") if isinstance(data, str) else data)
     return f
@@ -205,7 +205,7 @@ def test_init_fresh(run, tmp_path):
     d = tmp_path / "moi" / "du-an-a"
     out = run("init", d, "--about", "Hệ thống đặt chỗ")
     assert (out["workspace"], out["title"], out["about"]) == (str(d.resolve()), "du-an-a", "Hệ thống đặt chỗ")
-    for p in ("docs", "notes", "kb/raw/articles", "kb/raw/data", "kb/wiki/concepts", "kb/wiki/topics",
+    for p in ("source-docs", "notes", "kb/raw/articles", "kb/raw/data", "kb/wiki/concepts", "kb/wiki/topics",
               "kb/wiki/references", "kb/wiki/theses"):
         assert (d / p).is_dir(), p
     for p in ("kb/config.md", "kb/_index.md", "kb/log.md"):
@@ -244,7 +244,7 @@ def test_init_refuses_non_empty_folder(tmp_path, refuse):
 
 def test_init_refuses_inside_workspace(ws, refuse):
     before = snapshot(ws)
-    assert "bên trong workspace khác" in refuse("init", ws / "docs" / "con" / "kho")
+    assert "bên trong workspace khác" in refuse("init", ws / "source-docs" / "con" / "kho")
     assert snapshot(ws) == before
 
 
@@ -280,16 +280,16 @@ def test_init_warns_inside_git_repo(run, tmp_path):
 def test_init_copies_template(run, template, tmp_path):
     (template / ".obsidian/plugins/x").mkdir(parents=True)
     (template / ".obsidian/plugins/x/data.json").write_text("{}", "utf-8")
-    (template / "Tổng quan.md").write_text("# Tổng quan\n", "utf-8")
-    (template / "docs").mkdir()
-    (template / "docs/.gitkeep").write_text("", "utf-8")
+    (template / "Home Page.md").write_text("# Home Page\n", "utf-8")
+    (template / "source-docs").mkdir()
+    (template / "source-docs/.gitkeep").write_text("", "utf-8")
     d = tmp_path / "kho"
     out = run("init", d)
     assert out["template"] == {"status": "copied", "path": str(template), "files": 2}
     assert out["warnings"] == []
     assert (d / ".obsidian/plugins/x/data.json").read_text("utf-8") == "{}"
-    assert (d / "Tổng quan.md").read_text("utf-8") == "# Tổng quan\n"
-    assert not (d / "docs/.gitkeep").exists()
+    assert (d / "Home Page.md").read_text("utf-8") == "# Home Page\n"
+    assert not (d / "source-docs/.gitkeep").exists()
     assert_lint_clean(d)
 
 
@@ -338,7 +338,9 @@ def test_template_claude_settings():
     s = json.loads((REAL / ".claude/settings.json").read_text("utf-8"))
     assert (s["model"], s["effortLevel"]) == ("sonnet", "low")
     assert all(m.isalpha() for m in s["availableModels"])  # tên tắt luôn trỏ tới bản mới nhất của tier
-    assert s["permissions"]["defaultMode"] == "default" and s["disableClaudeAiConnectors"] is True
+    assert s["disableClaudeAiConnectors"] is True
+    # Không ghi defaultMode thì khung chat vào auto. Ghi "auto" thì Claude Code bỏ qua, ghi giá trị khác thì mất auto
+    assert s["permissions"] == {"deny": ["Edit(/source-docs/**)", "Edit(/docs/**)"], "blockReadsOutsideWorkingDirectories": True}
 
 
 @pytest.fixture
@@ -395,8 +397,8 @@ def test_init_agents_without_plugin_config(run, tmp_path, template):
 
 def test_ingest_refuses_non_workspace(tmp_path, refuse):
     d = tmp_path / "thuong"
-    (d / "docs").mkdir(parents=True)
-    (d / "docs/a.txt").write_text("x", "utf-8")
+    (d / "source-docs").mkdir(parents=True)
+    (d / "source-docs/a.txt").write_text("x", "utf-8")
     before = snapshot(d)
     assert "kb/config.md" in refuse("ingest", d)
     assert snapshot(d) == before
@@ -406,9 +408,9 @@ def test_docx(run, ws):
     put(ws, "spec/ログイン.docx", make_docx())
     out = run("ingest", ws)
     assert out["added"] == ["raw/articles/2026-01-31-spec-ログイン.md"]
-    assert out["warnings"] == [{"file": "docs/spec/ログイン.docx", "note": "1 ảnh không đọc được chữ"}]
+    assert out["warnings"] == [{"file": "source-docs/spec/ログイン.docx", "note": "1 ảnh không đọc được chữ"}]
     text = raw_text(ws, out["added"][0])
-    assert 'source: "doc:docs/spec/ログイン.docx"' in text
+    assert 'source: "doc:source-docs/spec/ログイン.docx"' in text
     assert "メールアドレス" in text and "| パスワード | 8文字以上 |" in text
     assert "[hình]" in text and "data:image" not in text
     assert "> Lưu ý: 1 ảnh không đọc được chữ" in text
@@ -422,7 +424,7 @@ def test_xlsx_grid(run, ws):
     for want in ("画面設計", "画面一覧", "ログイン画面", "SCR-001", "- 承認フロー"):
         assert want in text, want
     assert "NaN" not in text and "Unnamed" not in text
-    assert out["warnings"] == [{"file": "docs/画面.xlsx", "note": "1 ảnh không đọc được chữ"}]
+    assert out["warnings"] == [{"file": "source-docs/画面.xlsx", "note": "1 ảnh không đọc được chữ"}]
 
 
 def table(text: str, sheet: str) -> list[list[str]]:
@@ -512,7 +514,7 @@ def test_pdf_with_text(run, ws):
     put(ws, "login.pdf", make_pdf("Login requires email", None))
     out = run("ingest", ws)
     assert "Login requires email" in raw_text(ws, out["added"][0])
-    assert out["warnings"] == [{"file": "docs/login.pdf", "note": "1/2 trang PDF không có chữ (có thể là bản scan)"}]
+    assert out["warnings"] == [{"file": "source-docs/login.pdf", "note": "1/2 trang PDF không có chữ (có thể là bản scan)"}]
 
 
 @pytest.mark.parametrize("page", [None, "scan"])
@@ -520,7 +522,7 @@ def test_pdf_without_text(run, ws, page):
     put(ws, "scan.pdf", make_pdf(page))
     out = run("ingest", ws)
     assert out["added"] == []
-    assert out["failed"] == [{"file": "docs/scan.pdf", "reason": "không có chữ nào (file scan hoặc chỉ có ảnh)", "detail": ""}]
+    assert out["failed"] == [{"file": "source-docs/scan.pdf", "reason": "không có chữ nào (file scan hoặc chỉ có ảnh)", "detail": ""}]
 
 
 def test_csv_shift_jis(run, ws):
@@ -536,7 +538,7 @@ def test_broken_docx_does_not_stop_batch(run, ws):
     put(ws, "b.txt", "vẫn nạp")
     out = run("ingest", ws)
     assert [(f["file"], f["reason"]) for f in out["failed"]] == [
-        ("docs/a-hỏng.docx", "file bị hỏng hoặc không đúng định dạng .docx")]
+        ("source-docs/a-hỏng.docx", "file bị hỏng hoặc không đúng định dạng .docx")]
     assert out["added"] == ["raw/articles/2026-01-31-b.md"]
 
 
@@ -551,7 +553,7 @@ def test_unreadable_file_does_not_stop_batch(run, ws, kb, monkeypatch):
         return read(self)
     monkeypatch.setattr(Path, "read_bytes", locked)
     out = run("ingest", ws)
-    assert [f["file"] for f in out["failed"]] == ["docs/a.docx"]
+    assert [f["file"] for f in out["failed"]] == ["source-docs/a.docx"]
     assert out["added"] == ["raw/articles/2026-01-31-b.md"]
 
 
@@ -562,7 +564,7 @@ def test_unsupported_and_skipped(run, ws):
         put(ws, skipped, "bỏ qua")
     out = run("ingest", ws)
     assert out["unsupported"] == {".drawio": 1, "(không đuôi)": 1}
-    assert out["unsupported_files"] == ["docs/LICENSE", "docs/sơ đồ/flow.drawio"]
+    assert out["unsupported_files"] == ["source-docs/LICENSE", "source-docs/sơ đồ/flow.drawio"]
     assert (out["added"], out["failed"]) == ([], [])
 
 
@@ -572,10 +574,10 @@ def test_skipped_dirs_are_listed(run, ws):
     put(ws, "dist/.ẩn", "x")
     put(ws, "dist/.git/config", "x")
     put(ws, "dist/Thumbs.db", "x")
-    (ws / "docs/venv").mkdir()
+    (ws / "source-docs/venv").mkdir()
     put(ws, ".node_modules/a.txt", "x")
     out = run("ingest", ws)
-    assert out["skipped_dirs"] == ["docs/vendor", "docs/a/build"]
+    assert out["skipped_dirs"] == ["source-docs/vendor", "source-docs/a/build"]
     assert out["added"] == []
 
 
@@ -584,18 +586,18 @@ def test_system_junk_in_docs_is_ignored_not_deleted(run, ws):
         put(ws, n, "x")
     out = run("ingest", ws)
     assert (out["unsupported_files"], out["failed"]) == ([], [])
-    assert len(list((ws / "docs").iterdir())) == 3
+    assert len(list((ws / "source-docs").iterdir())) == 3
 
 
 def test_empty_data_file_is_reported(run, ws):
     put(ws, "rỗng.csv", "")
-    assert run("ingest", ws)["failed"] == [{"file": "docs/rỗng.csv", "reason": "file rỗng", "detail": ""}]
+    assert run("ingest", ws)["failed"] == [{"file": "source-docs/rỗng.csv", "reason": "file rỗng", "detail": ""}]
 
 
 def test_source_is_nfc(run, ws):
     put(ws, unicodedata.normalize("NFD", "tài liệu/đặc tả.md"), "x")
     text = raw_text(ws, run("ingest", ws)["added"][0])
-    assert f'source: "doc:docs/{unicodedata.normalize("NFC", "tài liệu/đặc tả.md")}"' in text
+    assert f'source: "doc:source-docs/{unicodedata.normalize("NFC", "tài liệu/đặc tả.md")}"' in text
 
 
 def truncated_docx() -> bytes:
@@ -653,7 +655,7 @@ BROKEN = "file bị hỏng hoặc không đúng định dạng "
 def test_failure_reason(run, ws, name, make, reason):
     put(ws, name, make())
     (failed,) = run("ingest", ws)["failed"]
-    assert (failed["file"], failed["reason"]) == (f"docs/{name}", reason)
+    assert (failed["file"], failed["reason"]) == (f"source-docs/{name}", reason)
     assert failed["detail"] and "\n" not in failed["detail"] and len(failed["detail"]) <= 200
 
 
@@ -730,7 +732,7 @@ def test_changed_file(run, ws):
     old_text = raw_text(ws, first[0])
     put(ws, "a.md", "bản hai")
     out = run("ingest", ws)
-    assert out["changed"] == [{"file": "docs/a.md", "old": first[0], "new": "raw/articles/2026-01-31-a-2.md"}]
+    assert out["changed"] == [{"file": "source-docs/a.md", "old": first[0], "new": "raw/articles/2026-01-31-a-2.md"}]
     assert out["added"] == [] and out["unchanged"] == 1
     assert "bản hai" in raw_text(ws, out["changed"][0]["new"])
     assert raw_text(ws, first[0]) == old_text  # raw/ không bị sửa
@@ -746,7 +748,7 @@ def versions(run, ws, name, contents):
 
 
 def pair(name, old, new):
-    return {"file": f"docs/{name}", "old": f"raw/articles/{old}.md", "new": f"raw/articles/{new}.md"}
+    return {"file": f"source-docs/{name}", "old": f"raw/articles/{old}.md", "new": f"raw/articles/{new}.md"}
 
 
 @pytest.mark.parametrize("stem", ["x", "x-2", "v1-10"])
@@ -800,10 +802,10 @@ def test_missing_document(run, ws):
     versions(run, ws, "a/x.md", ["một", "hai", "ba"])
     put(ws, "b.md", "còn")
     assert run("ingest", ws)["missing"] == []
-    (ws / "docs/a/x.md").unlink()
+    (ws / "source-docs/a/x.md").unlink()
     before = {k: v for k, v in snapshot(ws / "kb/raw").items() if not k.endswith("_index.md")}
     for _ in range(2):  # báo mỗi lần nạp, không xoá gì
-        assert run("ingest", ws)["missing"] == [{"file": "docs/a/x.md", "raw": "raw/articles/2026-01-31-a-x-3.md"}]
+        assert run("ingest", ws)["missing"] == [{"file": "source-docs/a/x.md", "raw": "raw/articles/2026-01-31-a-x-3.md"}]
     assert {k: v for k, v in snapshot(ws / "kb/raw").items() if not k.endswith("_index.md")} == before
     put(ws, "a/x.md", "ba")
     out = run("ingest", ws)
@@ -817,18 +819,69 @@ def test_present_but_unreadable_is_not_missing(run, ws, kb, tmp_path, monkeypatc
     put(ws, "hỏng.docx", b"x")
     out_dir = tmp_path / "ngoai"
     out_dir.mkdir()
-    (ws / "docs/liên kết.md").unlink()
-    link(ws / "docs/liên kết.md", out_dir / "khong-co.md")
-    (ws / "docs/thư mục/a.md").unlink()
-    (ws / "docs/thư mục").rmdir()
-    link(ws / "docs/thư mục", out_dir, target_is_directory=True)
+    (ws / "source-docs/liên kết.md").unlink()
+    link(ws / "source-docs/liên kết.md", out_dir / "khong-co.md")
+    (ws / "source-docs/thư mục/a.md").unlink()
+    (ws / "source-docs/thư mục").rmdir()
+    link(ws / "source-docs/thư mục", out_dir, target_is_directory=True)
     monkeypatch.setattr(kb, "SKIP_DIRS", kb.SKIP_DIRS | {"cũ", "vendor2"})
     monkeypatch.setattr(kb, "TEXT", {".txt"})  # .md thành đuôi không hỗ trợ
-    (ws / "docs/vendor2/c.md").unlink()  # nằm trong thư mục bị bỏ qua, nhưng mất thật
+    (ws / "source-docs/vendor2/c.md").unlink()  # nằm trong thư mục bị bỏ qua, nhưng mất thật
     out = run("ingest", ws)
-    assert out["unsupported_files"] == ["docs/đuôi.md"] and out["skipped_dirs"] == ["docs/cũ"]
-    assert {f["file"] for f in out["failed"]} == {"docs/hỏng.docx", "docs/liên kết.md", "docs/thư mục"}
-    assert [m["file"] for m in out["missing"]] == ["docs/vendor2/c.md"]
+    assert out["unsupported_files"] == ["source-docs/đuôi.md"] and out["skipped_dirs"] == ["source-docs/cũ"]
+    assert {f["file"] for f in out["failed"]} == {"source-docs/hỏng.docx", "source-docs/liên kết.md", "source-docs/thư mục"}
+    assert [m["file"] for m in out["missing"]] == ["source-docs/vendor2/c.md"]
+
+
+# ---------- kho cũ, còn dùng docs/ ----------
+
+@pytest.fixture
+def old_ws(run, template, tmp_path):
+    """Kho tạo bằng bản 0.3.1 trở về trước."""
+    for name in ("AGENTS.md", "Home Page.md"):
+        (template / name).write_text("Chép vào source-docs/ nhé", "utf-8")
+    d = tmp_path / "kho-cu"
+    run("init", d)
+    (d / "source-docs").rename(d / "docs")
+    return d
+
+
+def test_old_workspace_keeps_docs(run, old_ws):
+    assert run("update", old_ws)["backed_up"] == []
+    for name in ("AGENTS.md", "Home Page.md"):
+        assert (old_ws / name).read_text("utf-8") == "Chép vào docs/ nhé"
+    (old_ws / "docs/a.md").write_text("một", "utf-8")
+    raws = run("ingest", old_ws)["added"]
+    assert 'source: "doc:docs/a.md"' in raw_text(old_ws, raws[0])
+    assert not (old_ws / "source-docs").exists()
+    out = run("update", old_ws)
+    assert out["updated"] == out["backed_up"] == []  # chữ docs do AskDocs ghi, không phải người dùng sửa
+
+
+def test_renaming_docs_does_not_ingest_again(run, old_ws):
+    for name, text in (("a.md", "một"), ("b.md", "hai"), ("c.md", "ba")):
+        (old_ws / "docs" / name).write_text(text, "utf-8")
+    first = run("ingest", old_ws)["added"]
+    (old_ws / "docs").rename(old_ws / "source-docs")
+    run("update", old_ws)
+    assert (old_ws / "AGENTS.md").read_text("utf-8") == "Chép vào source-docs/ nhé"
+    out = run("ingest", old_ws)
+    assert (out["added"], out["changed"], out["missing"], out["unchanged"]) == ([], [], [], 3)
+    (old_ws / "source-docs/a.md").write_text("một, sửa", "utf-8")
+    (old_ws / "source-docs/b.md").unlink()
+    out = run("ingest", old_ws)
+    assert out["changed"] == [{"file": "source-docs/a.md", "old": first[0], "new": "raw/articles/2026-01-31-a-2.md"}]
+    assert out["missing"] == [{"file": "source-docs/b.md", "raw": first[1]}]
+
+
+def test_documents_in_both_folders_are_refused(run, refuse, old_ws):
+    (old_ws / "docs/a.md").write_text("một", "utf-8")
+    (old_ws / "source-docs").mkdir()
+    assert run("ingest", old_ws)["added"]  # thư mục rỗng thì không tính
+    (old_ws / "source-docs/b.md").write_text("hai", "utf-8")
+    before = snapshot(old_ws)
+    assert "cả hai thư mục docs và source-docs" in refuse("ingest", old_ws)
+    assert snapshot(old_ws) == before
 
 
 # ---------- không đọc ra ngoài workspace ----------
@@ -837,12 +890,12 @@ def test_symlink_escape(run, ws, tmp_path):
     out_dir = tmp_path / "ngoai"
     out_dir.mkdir()
     (out_dir / "mat.txt").write_text("BI-MAT-FILE", "utf-8")
-    link(ws / "docs/file.txt", out_dir / "mat.txt")
-    link(ws / "docs/thu-muc", out_dir, target_is_directory=True)
-    link(ws / "docs/mat-dich.txt", out_dir / "khong-co.txt")
+    link(ws / "source-docs/file.txt", out_dir / "mat.txt")
+    link(ws / "source-docs/thu-muc", out_dir, target_is_directory=True)
+    link(ws / "source-docs/mat-dich.txt", out_dir / "khong-co.txt")
     put(ws, "ok.txt", "bình thường")
     out = run("ingest", ws)
-    assert {f["file"] for f in out["failed"]} == {"docs/file.txt", "docs/thu-muc", "docs/mat-dich.txt"}
+    assert {f["file"] for f in out["failed"]} == {"source-docs/file.txt", "source-docs/thu-muc", "source-docs/mat-dich.txt"}
     assert all("ngoài workspace" in f["reason"] for f in out["failed"])
     assert out["added"] == ["raw/articles/2026-01-31-ok.md"]
     assert not any(b"BI-MAT" in (v or b"") for k, v in snapshot(ws / "kb").items())
@@ -850,15 +903,15 @@ def test_symlink_escape(run, ws, tmp_path):
 
 def test_symlink_inside_workspace(run, ws):
     put(ws, "that/a.txt", "nội dung")
-    link(ws / "docs/b.txt", ws / "docs/that/a.txt")
-    link(ws / "docs/tat", ws / "docs/that", target_is_directory=True)
-    link(ws / "docs/dut.txt", ws / "docs/khong-co.txt")
+    link(ws / "source-docs/b.txt", ws / "source-docs/that/a.txt")
+    link(ws / "source-docs/tat", ws / "source-docs/that", target_is_directory=True)
+    link(ws / "source-docs/dut.txt", ws / "source-docs/khong-co.txt")
     out = run("ingest", ws)
     assert sorted(out["added"]) == ["raw/articles/2026-01-31-b.md", "raw/articles/2026-01-31-that-a.md"]
-    assert {f["file"] for f in out["failed"]} == {"docs/tat", "docs/dut.txt"}
+    assert {f["file"] for f in out["failed"]} == {"source-docs/tat", "source-docs/dut.txt"}
 
 
-@pytest.mark.parametrize("folder", ["docs", "kb/raw/articles"])
+@pytest.mark.parametrize("folder", ["source-docs", "kb/raw/articles"])
 def test_symlinked_workspace_folder_is_refused(ws, tmp_path, refuse, folder):
     out_dir = tmp_path / "ngoai"
     out_dir.mkdir()
@@ -913,7 +966,7 @@ JUNK = (".DS_Store", "Thumbs.db", "desktop.ini")
 
 def test_ingest_clears_system_junk_in_kb_only(run, ws):
     inside = [ws / "kb" / d / n for d in ("", "raw/articles", "wiki/topics", "inbox/.processed") for n in JUNK]
-    outside = [ws / d / n for d in ("", "docs", "notes") for n in JUNK]
+    outside = [ws / d / n for d in ("", "source-docs", "notes") for n in JUNK]
     keep = ws / "kb/raw/articles/khác.db"
     for f in (*inside, *outside, keep):
         f.write_text("x", "utf-8")
@@ -927,10 +980,10 @@ def test_ingest_clears_system_junk_in_kb_only(run, ws):
 
 def test_clearing_junk_does_not_follow_symlinks(run, ws):
     put(ws, "that/.DS_Store", "x")
-    link(ws / "kb/raw/articles/lien-ket", ws / "docs/that", target_is_directory=True)
-    link(ws / "kb/.DS_Store", ws / "docs/that/.DS_Store")
+    link(ws / "kb/raw/articles/lien-ket", ws / "source-docs/that", target_is_directory=True)
+    link(ws / "kb/.DS_Store", ws / "source-docs/that/.DS_Store")
     run("ingest", ws)
-    assert (ws / "docs/that/.DS_Store").read_text("utf-8") == "x"
+    assert (ws / "source-docs/that/.DS_Store").read_text("utf-8") == "x"
     assert not (ws / "kb/.DS_Store").is_symlink()
 
 
@@ -991,6 +1044,22 @@ def test_check_clean(run, ws):
     assert "Last compiled: 2026-01-31" in (ws / "kb/_index.md").read_text("utf-8")
 
 
+def test_catalog_is_readable(run, ws):
+    page = ws / "kb/wiki/_index.md"
+    assert page.read_text("utf-8").startswith("# Danh mục các bài\n\n> Chưa có bài nào.")
+    put(ws, "a.md", "x")
+    raws = run("ingest", ws)["added"]
+    article(ws, "topics/dat-phong", raws, title='"Đặt [phòng]"', summary='"Từ tìm phòng tới xác nhận"')
+    article(ws, "topics/overview", raws, title='"Tổng quan dự án"', summary='"Mục đích"')
+    article(ws, "references/ma-loi", raws, title='"Mã lỗi"', summary='"E-203 và các mã khác"')
+    assert run("check", ws)["ok"]
+    text = page.read_text("utf-8")
+    assert "> 3 bài do AI viết" in text and "Khái niệm" not in text  # nhóm rỗng thì không hiện
+    assert ("- [Tổng quan dự án](<topics/overview.md>): Mục đích\n"
+            "- [Đặt \\[phòng\\]](<topics/dat-phong.md>): Từ tìm phòng tới xác nhận\n") in text
+    assert "- [Mã lỗi](<references/ma-loi.md>): E-203 và các mã khác\n" in text
+
+
 def test_check_merges_double_links(run, ws):
     put(ws, "a.md", "x")
     raws = run("ingest", ws)["added"]
@@ -1029,7 +1098,7 @@ def test_check_bad_sources(run, ws):
     good = run("ingest", ws)["added"][0]
     assert unicodedata.normalize("NFD", good) != good
     wrong = ["raw/articles/2026-01-31-đặc-tả-2.md", good.replace("raw/", "RAW/"), "đặc tả", "raw/articles", "raw/articles/_index.md",
-             str(ws / "kb" / good), "docs/đặc tả.md", "../../../docs/đặc tả.md"]
+             str(ws / "kb" / good), "source-docs/đặc tả.md", "../../../source-docs/đặc tả.md"]
     article(ws, "topics/overview", [good, f"../../{good}", unicodedata.normalize("NFD", good), *wrong])
     out = run("check", ws)
     assert out["bad_sources"] == [{"article": "wiki/topics/overview.md", "source": s} for s in wrong]
@@ -1136,7 +1205,7 @@ def test_check_refusals(run, ws, tmp_path, refuse, monkeypatch):
 
 
 def test_check_works_without_docs_and_restores_layout(run, ws):
-    (ws / "docs").rmdir()
+    (ws / "source-docs").rmdir()
     (ws / "kb/inbox/.processed").rmdir()
     (ws / "kb/inbox").rmdir()
     (ws / "kb/wiki/theses/_index.md").unlink()
@@ -1174,33 +1243,53 @@ def test_update_replaces_ours_and_keeps_theirs(run, template, tmp_path):
         for rel, text in files.items():
             (template / rel).parent.mkdir(parents=True, exist_ok=True)
             (template / rel).write_text(text, "utf-8")
-    put({"AGENTS.md": "cũ", "Tổng quan.md": "cũ", ".obsidian/app.json": '{"a": 1}', "docs/mau.md": "mẫu",
+    put({"AGENTS.md": "cũ", "Home Page.md": "cũ", ".obsidian/app.json": '{"a": 1}', "source-docs/mau.md": "mẫu",
          ".obsidian/community-plugins.json": '["agent-client"]', AGENTS: '{"autoAllow": false, "size": 1}'})
     d = tmp_path / "kho"
     run("init", d)
-    mine = {"docs/x.md": "tài liệu", "notes/n.md": "ghi chú", "kb/wiki/topics/t.md": "bài", ".obsidian/app.json": '{"a": 2}',
+    mine = {"source-docs/x.md": "tài liệu", "notes/n.md": "ghi chú", "kb/wiki/topics/t.md": "bài", ".obsidian/app.json": '{"a": 2}',
             ".obsidian/community-plugins.json": '["của tôi", "agent-client"]', AGENTS: '{"autoAllow": false, "size": 9}',
-            "Tổng quan.md": "tôi đã sửa"}
+            "Home Page.md": "tôi đã sửa"}
     for rel, text in mine.items():
         (d / rel).write_text(text, "utf-8")
-    put({"AGENTS.md": "mới", "Tổng quan.md": "mới", ".obsidian/app.json": '{"a": 3}', "docs/mau.md": "mẫu 2", "thêm.md": "x",
+    put({"AGENTS.md": "mới", "Home Page.md": "mới", ".obsidian/app.json": '{"a": 3}', "source-docs/mau.md": "mẫu 2", "thêm.md": "x",
          ".obsidian/community-plugins.json": '["agent-client", "askdocs"]', AGENTS: '{"autoAllow": false, "size": 1, "new": 1}'})
     (tmp_path / "agents.json").write_text('{"nodePath": "/n"}', "utf-8")
 
     out = run("update", d)
-    for rel in ("docs/x.md", "notes/n.md", "kb/wiki/topics/t.md", ".obsidian/app.json"):
+    for rel in ("source-docs/x.md", "notes/n.md", "kb/wiki/topics/t.md", ".obsidian/app.json"):
         assert (d / rel).read_text("utf-8") == mine[rel], rel
-    assert (d / "docs/mau.md").read_text("utf-8") == "mẫu"
-    assert (d / "AGENTS.md").read_text("utf-8") == (d / "Tổng quan.md").read_text("utf-8") == "mới"
+    assert (d / "source-docs/mau.md").read_text("utf-8") == "mẫu"
+    assert (d / "AGENTS.md").read_text("utf-8") == (d / "Home Page.md").read_text("utf-8") == "mới"
     assert (d / "thêm.md").is_file()
     assert json.loads((d / ".obsidian/community-plugins.json").read_text("utf-8")) == ["của tôi", "agent-client", "askdocs"]
     assert json.loads((d / AGENTS).read_text("utf-8")) == {"autoAllow": False, "size": 9, "new": 1, "nodePath": "/n"}
-    assert out["backed_up"] == ["Tổng quan.md"]  # chỉ file người dùng đã sửa
-    assert (d / out["backup"] / "Tổng quan.md").read_text("utf-8") == "tôi đã sửa"
+    assert out["backed_up"] == ["Home Page.md"]  # chỉ file người dùng đã sửa
+    assert (d / out["backup"] / "Home Page.md").read_text("utf-8") == "tôi đã sửa"
     assert not list(d.rglob("*.askdocs-tmp"))
 
     again = run("update", d)
     assert again["backed_up"] == [] and again["backup"] == ""
+
+
+@pytest.mark.parametrize("edited", [False, True])
+def test_update_renames_the_old_home_page(run, template, tmp_path, edited):
+    (template / "Tổng quan.md").write_text("cũ", "utf-8")
+    d = tmp_path / "kho"
+    run("init", d)
+    if edited:
+        (d / "Tổng quan.md").write_text("tôi đã sửa", "utf-8")
+    (template / "Tổng quan.md").rename(template / "Home Page.md")
+    (template / "Home Page.md").write_text("mới", "utf-8")
+    out = run("update", d)
+    assert (d / "Home Page.md").read_text("utf-8") == "mới" and not (d / "Tổng quan.md").exists()
+    assert out["backed_up"] == (["Home Page.md"] if edited else [])
+    if edited:
+        assert (d / out["backup"] / "Home Page.md").read_text("utf-8") == "tôi đã sửa"
+
+    (d / "Tổng quan.md").write_text("ghi chú của tôi", "utf-8")  # từ đây tên cũ là của người dùng
+    run("update", d)
+    assert (d / "Tổng quan.md").read_text("utf-8") == "ghi chú của tôi"
 
 
 def test_update_old_workspace_without_record(run, template, tmp_path):

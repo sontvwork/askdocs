@@ -1,8 +1,9 @@
-/* AskDocs: báo khi có bản mới và cập nhật ngay trong Obsidian. Viết tay, không qua bước build.
+/* AskDocs: báo khi có bản mới và cập nhật ngay trong Obsidian; giữ cho link trong khung chat bấm được,
+ * dịch hộp xin quyền và thông báo lỗi của khung chat. Viết tay, không qua bước build.
  *
  * Có hai số phiên bản: bản cài trên máy (~/.kb/manifest.txt) và bản của kho đang mở (manifest.json của plugin này).
  * Bấm “Cập nhật”: máy cũ hơn GitHub thì tải bản phát hành, đối chiếu sha256 và chạy bộ cài ở chế độ không hỏi;
- * sau đó `kb.py update` thay quy tắc, plugin và cấu hình của kho này. docs/, kb/ và notes/ không bị đụng tới.
+ * sau đó `kb.py update` thay quy tắc, plugin và cấu hình của kho này. source-docs/, kb/ và notes/ không bị đụng tới.
  */
 "use strict";
 const { Modal, Notice, Plugin, requestUrl } = require("obsidian");
@@ -18,6 +19,7 @@ const EVERY = 6 * 60 * 60 * 1000;
 const WINDOWS = process.platform === "win32";
 
 const root = () => path.join(os.homedir(), ".kb");
+const tool = () => path.join(root(), "kb.py");
 
 function newer(a, b) {
   const [x, y] = [a, b].map((v) => v.split(".").map(Number));
@@ -58,6 +60,102 @@ function run(command, args, onLine = () => {}) {
       reject(new Error((reason ? reason[1] : (err || out).slice(-400)).trim() || `Lệnh dừng với mã ${code}.`));
     });
   });
+}
+
+// ---------- chữ của khung chat ----------
+// Agent Client chỉ có tiếng Anh. Chữ nào không có ở đây thì giữ nguyên, nên nâng Agent Client không làm hỏng khung chat.
+
+/** Nút trong hộp xin quyền, theo chữ của claude-agent-acp. */
+const OPTIONS = [
+  [/^Yes$/, "Đồng ý"],
+  [/^No$/, "Từ chối"],
+  [/^Yes, during this session$/, "Đồng ý cho đến hết cuộc trò chuyện này"],
+  [/^Yes, allow all edits during this session$/, "Đồng ý, cho sửa mọi file trong kho đến hết cuộc trò chuyện này"],
+  [/^Yes, allow all edits in (.+) during this session$/, "Đồng ý, cho sửa mọi file trong $1 đến hết cuộc trò chuyện này"],
+  [/^Yes, allow reading from (.+) during this session$/, "Đồng ý, cho đọc $1 đến hết cuộc trò chuyện này"],
+  [/^Yes, allow reading from (.+) from this project$/, "Đồng ý, từ nay luôn cho đọc $1"],
+  [/^Yes, and always allow access to (.+) from this project$/, "Đồng ý, từ nay luôn cho truy cập $1"],
+  [/^Yes, and allow access to (.+) and (.+) commands$/, "Đồng ý, từ nay luôn cho truy cập $1 và chạy lệnh $2"],
+  [/^Yes, and allow (.+) access and (.+) commands$/, "Đồng ý, từ nay luôn cho truy cập $1 và chạy lệnh $2"],
+  [/^Yes, and allow Claude to edit its own settings for this session$/, "Đồng ý, cho AI sửa cài đặt của chính nó đến hết cuộc trò chuyện này"],
+  [/^Yes, and don't ask again for similar commands$/, "Đồng ý, từ nay không hỏi lại với các lệnh tương tự"],
+  [/^Yes, and don't ask again for (.+) commands$/, "Đồng ý, từ nay không hỏi lại với lệnh $1"],
+  [/^Yes, and don't ask again for (.+)$/, "Đồng ý, từ nay không hỏi lại với $1"],
+  [/^Yes, enter plan mode$/, "Đồng ý, lập kế hoạch trước"],
+  [/^No, start implementing now$/, "Không, làm luôn"],
+  [/^No, keep planning$/, "Chưa, xem lại kế hoạch"],
+  [/^Yes, and use auto mode$/, "Đồng ý, để AI tự quyết định việc cần xin phép"],
+  [/^Yes, and bypass permissions$/, "Đồng ý, không hỏi lại bất cứ việc gì"],
+  [/^Yes, auto-accept edits$/, "Đồng ý, cho sửa file không cần hỏi"],
+  [/^Yes, manually approve edits$/, "Đồng ý, nhưng hỏi mỗi lần sửa file"],
+];
+
+const NEW_CHAT = "Bấm dấu + ở đầu khung chat để mở cuộc trò chuyện mới.";
+/** Lỗi: [dấu hiệu trong lỗi gốc, tiêu đề, việc cần làm]. Lấy dòng khớp đầu tiên, dòng cuối nhận mọi lỗi còn lại. */
+const ERRORS = [
+  [/authentication|unauthorized|not logged in|login expired|run \/login|sign in with|api key|oauth token|\b401\b/i, "AI chưa đăng nhập",
+    "Đăng nhập lại vào AI bạn đang dùng, rồi mở cuộc trò chuyện mới. Với Claude Code: mở Terminal, gõ “claude auth login” và làm theo hướng dẫn."],
+  [/hit your .*limit|(usage|session|weekly) limit|limit reached|credit balance/i, "Tài khoản AI đã hết lượt dùng", "Đợi tới khi có lượt mới rồi gửi lại. Giờ có lượt mới thường ghi ở dòng chi tiết."],
+  [/conversation is too long|prompt is too long/i, "Cuộc trò chuyện đã quá dài", NEW_CHAT],
+  [/service is busy|overloaded/i, "AI đang quá tải", "Đợi một phút rồi gửi lại."],
+  [/\b(ENOTFOUND|ECONN|ETIMEDOUT)|fetch failed|connection error|unable to connect|network/i, "Không kết nối được tới AI", "Kiểm tra mạng rồi gửi lại."],
+  [/^(Command Not Found|Agent Startup Error|Agent Not Found|Session Creation Failed)$/m, "Chưa mở được AI",
+    "Đóng Obsidian rồi mở lại. Nếu vẫn lỗi, bấm đúp “Cài đặt” trong bộ cài để cài lại; tài liệu của bạn được giữ nguyên."],
+  [/^Connection Lost$|exited unexpectedly/m, "Mất kết nối với AI", NEW_CHAT],
+  [/^Cannot Send Message$/m, "Chưa gửi được", "AI đang khởi động. Đợi vài giây rồi gửi lại."],
+  [/(?:)/, "AI gặp lỗi", `Thử gửi lại. Nếu vẫn lỗi: ${NEW_CHAT.toLowerCase()}`],
+];
+
+const slashes = (p) => p.replace(/\\/g, "/").replace(/\/+$/, "").normalize("NFC");
+
+/** Lệnh của AskDocs mà AI đang xin chạy: "ingest", "check", hoặc rỗng nếu là lệnh khác.
+ *  So từng phần, không đoán: gọi nhầm một lệnh lạ là “nạp tài liệu” thì người dùng sẽ bấm đồng ý mà không đọc. */
+function ownCommand(command, vault) {
+  const text = command.trim();
+  const words = /[`$;&|<>\r\n]/.test(text) ? [] : text.match(/"[^"]*"|[^\s"]+/g) || [];
+  if (words.join(" ") !== text) return "";
+  const [uv, run, ...rest] = words.map((w) => w.replace(/"/g, ""));
+  if (rest[0] === "--script") rest.shift();
+  const [script, action, folder] = rest;
+  const known = ["uv", installed("uv"), path.join(os.homedir(), ".local/bin/uv"), "/opt/homebrew/bin/uv"];
+  return rest.length === 3 && run === "run" && known.includes(uv) && slashes(script) === slashes(tool())
+    && slashes(folder) === slashes(vault) && ["ingest", "check"].includes(action) ? action : "";
+}
+
+/** Một câu nói AI xin làm gì, đặt trên nội dung gốc của hộp xin quyền. */
+function explainRequest(title, command, vault) {
+  if (command) {
+    return { ingest: "AI muốn đọc tài liệu của bạn để đưa vào wiki.", check: "AI muốn kiểm tra lại wiki vừa viết." }[ownCommand(command, vault)]
+      || "AI muốn chạy một lệnh trên máy bạn. Nếu thấy lạ, bấm Từ chối rồi hỏi AI lệnh đó để làm gì.";
+  }
+  const [, verb, target] = /^(Write|Edit|Read) (.+)$/s.exec(title) || [];
+  if (verb) {
+    const base = slashes(vault) + "/";
+    let file = slashes(target);
+    if (file.startsWith(base)) file = file.slice(base.length);
+    const outside = /^(\/|~|[A-Za-z]:)/.test(file) || file.split("/").includes("..");
+    if (verb === "Read") return outside ? "AI muốn đọc một file nằm ngoài kho này." : "AI muốn đọc một file trong kho.";
+    if (outside) return "⚠️ AI muốn ghi vào một file nằm ngoài kho này. Nếu bạn không nhờ việc đó, bấm Từ chối.";
+    if (/^(source-docs|docs)\//.test(file)) return "⚠️ AI muốn sửa tài liệu gốc của bạn. Nếu bạn không nhờ việc đó, bấm Từ chối.";
+    if (file.startsWith("kb/wiki/")) return "AI muốn viết một bài wiki.";
+    if (file.startsWith("kb/")) return "AI muốn ghi vào dữ liệu của wiki.";
+    if (file.startsWith("notes/")) return "AI muốn lưu vào thư mục notes.";
+    return "AI muốn sửa một file trong kho.";
+  }
+  if (/^Load skill: kb-ingest\b/.test(title)) return "AI muốn mở hướng dẫn nạp tài liệu.";
+  if (/^(Fetch|Web search|Search ")/.test(title)) return "AI muốn tra cứu trên mạng.";
+  return "AI cần bạn cho phép làm việc dưới đây.";
+}
+
+function explainError(title, message, suggestion) {
+  const all = [title, message, suggestion].join("\n");
+  const [, name, help] = ERRORS.find(([sign]) => sign.test(all));
+  return { title: name, help };
+}
+
+function translateOption(name) {
+  const [sign, text] = OPTIONS.find(([re]) => re.test(name)) || [];
+  return sign ? name.replace(sign, text) : name;
 }
 
 class UpdateModal extends Modal {
@@ -104,17 +202,104 @@ class UpdateModal extends Modal {
 module.exports = class AskDocs extends Plugin {
   async onload() {
     this.available = null;
+    this.registerMarkdownPostProcessor((el, ctx) => this.fixChatLinks(el, ctx));
     this.button = this.addStatusBarItem();
     this.button.addClass("askdocs-update", "mod-clickable");
     this.button.hide();
     this.registerDomEvent(this.button, "click", () => new UpdateModal(this).open());
     this.addCommand({ id: "check", name: "Kiểm tra bản mới", callback: () => this.check(true) });
-    this.app.workspace.onLayoutReady(() => this.check());
+    this.addCommand({ id: "toggle-steps", name: "Hiện/ẩn các bước AI làm", callback: () => this.toggleSteps() });
+    this.app.workspace.onLayoutReady(() => {
+      this.check();
+      this.watchChat();
+    });
     this.registerInterval(window.setInterval(() => this.check(), EVERY));
   }
 
   onunload() {
     if (this.notice) this.notice.hide();
+    document.body.removeClass("askdocs-show-steps");
+  }
+
+  /** Dùng khi cần xem AI đã đọc gì, đang ở chế độ nào. Mở lại Obsidian thì trở về ẩn. */
+  toggleSteps() {
+    const shown = document.body.classList.toggle("askdocs-show-steps");
+    new Notice(shown ? "Đang hiện các bước AI làm." : "Đã ẩn các bước AI làm.");
+  }
+
+  /** Dịch ngay khi khung chat vẽ xong, trước khi chữ tiếng Anh kịp hiện lên. */
+  watchChat() {
+    this.shown = new WeakMap();  // phần tử → { source, text }: chữ gốc và chữ đã thay
+    const observer = new MutationObserver(() => this.translateChat());
+    observer.observe(document.body, { childList: true, characterData: true, subtree: true });
+    this.register(() => observer.disconnect());
+    this.translateChat();
+  }
+
+  translateChat() {
+    const all = (name) => [...document.getElementsByClassName(`agent-client-${name}`)];
+    const text = (box, name) => box.querySelector(`.agent-client-${name}`)?.textContent || "";
+    const vault = this.app.vault.adapter.getBasePath();
+    // Thêm phần tử vào giữa cây của React có thể làm khung chat lỗi, nên câu giải thích để trong thuộc tính, styles.css hiện nó ra
+    const attach = (box, name, value) => box.getAttribute(name) !== value && box.setAttribute(name, value);
+    for (const box of all("permission-dialog")) {
+      attach(box, "data-askdocs-note", explainRequest(text(box, "permission-dialog-title"), text(box, "message-tool-call-command"), vault));
+    }
+    for (const el of all("permission-option-label")) this.replaceText(el, translateOption);
+    for (const el of all("loading-status")) this.replaceText(el, (s) => (s === "Waiting for permission..." ? "Đang chờ bạn cho phép..." : s));
+    for (const box of all("error-overlay--error")) {
+      const title = box.querySelector(".agent-client-error-overlay-title");
+      if (!title) continue;
+      const error = explainError(this.sourceOf(title), text(box, "error-overlay-message"), text(box, "error-overlay-suggestion"));
+      this.replaceText(title, () => error.title);
+      attach(box, "data-askdocs-help", error.help);
+    }
+  }
+
+  /** Chữ gốc: khung chat chỉ viết lại khi chữ của nó đổi, nên phải nhớ mình đã thay chữ nào. */
+  sourceOf(el) {
+    const last = this.shown.get(el);
+    return last && last.text === el.textContent ? last.source : el.textContent;
+  }
+
+  replaceText(el, translate) {
+    const source = this.sourceOf(el), text = translate(source);
+    this.shown.set(el, { source, text });
+    if (el.textContent !== text && el.firstChild) el.firstChild.nodeValue = text;
+  }
+
+  /** Link trong khung chat do AI viết nên có thể sai, mà bấm vào link sai thì Obsidian tạo một ghi chú rỗng.
+   *  Tìm được file thì trỏ link về đúng chỗ, không thì đổi link thành chữ thường. */
+  fixChatLinks(el, ctx) {
+    if (ctx.sourcePath) return;  // bài và ghi chú trong kho có đường dẫn, khung chat thì không
+    for (const a of el.querySelectorAll("a.internal-link")) {
+      const target = this.findTarget(a.getAttribute("data-href") || "");
+      if (target === null) a.replaceWith(createSpan({ text: a.textContent, cls: "askdocs-no-link" }));
+      else a.setAttribute("data-href", target);
+    }
+  }
+
+  /** Trả về link đúng, tính từ gốc kho và đã mã hoá như Agent Client chờ đợi; null nếu không có file đó. */
+  findTarget(href) {
+    let link = href;
+    try { link = decodeURIComponent(href); } catch (e) { /* tên file có dấu % */ }
+    link = link.replace(/\\/g, "/").normalize("NFC");
+    const base = this.app.vault.adapter.getBasePath().replace(/\\/g, "/").normalize("NFC") + "/";
+    if (link.startsWith(base)) link = link.slice(base.length);
+    const files = this.app.vault.getFiles();
+    const at = (p) => files.find((f) => f.path.normalize("NFC") === p);
+    // Phần sau dấu # thường là tên một mục trong bài. Tên file có dấu # thì Obsidian không mở được bằng link
+    for (const cut of [link.length, link.indexOf("#")]) {
+      if (cut < 1) continue;
+      const file = link.slice(0, cut).replace(/^(\.\/)+/, "");
+      const other = file.startsWith("docs/") ? "source-" + file : file.startsWith("source-docs/") ? file.slice(7) : "";
+      const named = files.filter((f) => f.name.normalize("NFC") === file.split("/").pop());
+      const found = at(file) || at(file + ".md") || (other && at(other)) || (named.length === 1 && named[0]);
+      if (found) return found.path.includes("#") ? null : encodeURI(found.path) + link.slice(cut);
+      // File vừa được tạo, Obsidian chưa kịp thấy
+      if (!file.includes("../") && fs.statSync(path.join(base, file), { throwIfNoEntry: false })?.isFile()) return encodeURI(file) + link.slice(cut);
+    }
+    return null;
   }
 
   async latest() {
@@ -173,7 +358,7 @@ module.exports = class AskDocs extends Plugin {
       if (newer(version, installed("version"))) log = await this.install(version, sha256, onLine);
       onLine("Đang làm mới kho này…");
       const uv = installed("uv");
-      const report = JSON.parse(await run(uv || "uv", ["run", "--script", path.join(root(), "kb.py"), "update", this.app.vault.adapter.getBasePath()]));
+      const report = JSON.parse(await run(uv || "uv", ["run", "--script", tool(), "update", this.app.vault.adapter.getBasePath()]));
       this.updated = true;
       this.button.hide();
       const todo = log.split(/\r?\n/).filter((l) => l.startsWith("  ! ")).map((l) => l.slice(4));

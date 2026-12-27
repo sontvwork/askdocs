@@ -377,7 +377,7 @@ def test_uninstall_ignores_foreign_lines_in_manifest(installed):
 def test_create_workspace_vietnamese_name(installed):
     r = installed.create("  Dự án Đặt hàng (JP) & Kho $HOME  ")
     ws = installed.home / "KhoTriThuc/Dự án Đặt hàng (JP) & Kho $HOME"
-    assert r.returncode == 0 and (ws / "kb/config.md").is_file() and (ws / "docs").is_dir()
+    assert r.returncode == 0 and (ws / "kb/config.md").is_file() and (ws / "source-docs").is_dir()
     plugin = json.loads((ws / ".obsidian/plugins/agent-client/data.json").read_text("utf-8"))
     ours = installed.agents
     assert plugin["nodePath"] == ours["nodePath"] and plugin["defaultAgentId"] == "claude-code-acp"
@@ -568,6 +568,141 @@ def test_failed_update_keeps_old_version(mac, old_vault, release, fault):
     assert mac.snapshot() == before and mac.log("dialogs") == ""
 
 
+# ---------- khung chat và trang Home Page ----------
+
+def test_chat_links_point_at_real_files(tmp_path):
+    """Bấm link sai thì Obsidian tạo ghi chú rỗng, nên link không tìm được file phải thành chữ thường."""
+    vault = tmp_path / "Dự án A"
+    for rel in ("source-docs/a/画面 設計書(v1).xlsx", "source-docs/100%.docx", "source-docs/b/x.docx", "source-docs/c/x.docx", "source-docs/C#.docx",
+                "kb/wiki/topics/overview.md", "kb/raw/articles/2026-01-31-a.md", "notes/vua-tao.md"):
+        (vault / rel).parent.mkdir(parents=True, exist_ok=True)
+        (vault / rel).write_text("x", "utf-8")
+    xlsx, encoded = "source-docs/a/画面 設計書(v1).xlsx", "source-docs/a/%E7%94%BB%E9%9D%A2%20%E8%A8%AD%E8%A8%88%E6%9B%B8(v1).xlsx"
+    cases = {
+        xlsx: encoded, encoded: encoded, f"{vault}/{xlsx}": encoded, unicodedata.normalize("NFD", xlsx): encoded,
+        "docs/a/画面 設計書(v1).xlsx": encoded,  # nhãn nguồn từ trước khi kho đổi tên thư mục
+        "画面 設計書(v1).xlsx": encoded, "source-docs/sai/画面 設計書(v1).xlsx": encoded,
+        "source-docs/100%.docx": "source-docs/100%25.docx",
+        "source-docs/b/x.docx": "source-docs/b/x.docx", "x.docx": None,  # hai file trùng tên: không đoán
+        "source-docs/C#.docx": None,
+        "kb/wiki/topics/overview.md#Mục đích": "kb/wiki/topics/overview.md#Mục đích", "kb/wiki/topics/overview": "kb/wiki/topics/overview.md",
+        "../../raw/articles/2026-01-31-a.md": "kb/raw/articles/2026-01-31-a.md",
+        "notes/vua-tao.md": "notes/vua-tao.md", "khong-co.md": None, "source-docs": None, "../ngoai.md": None, "#muc": None, "": None,
+    }
+    r = subprocess.run([NODE, str(REPO / "tests/installer/run_links.js"), str(vault), json.dumps(list(cases))], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    out = json.loads(r.stdout)
+    assert dict(zip(cases, out["chat"])) == cases
+    assert out["note"] == "khong-co.md"  # ghi chú của người dùng thì không đụng tới
+
+
+def test_hidden_steps_match_the_chat_plugin():
+    """styles.css dựa vào class và icon của Agent Client; nâng plugin mà các tên này đổi thì các bước lại hiện ra."""
+    plugins = REPO / "template/.obsidian/plugins"
+    css, js = (plugins / "askdocs/styles.css").read_text("utf-8"), (plugins / "agent-client/main.js").read_text("utf-8")
+    icons = 'case"read":return"book-open";case"edit":return"pencil";case"delete":return"trash";case"move":return"folder-open";case"search":return"search";' \
+            'case"execute":return"square-terminal";case"think":return"message-circle-more";case"fetch":return"globe";case"switch_mode":return"arrow-left-right";default:return"hammer"'
+    assert icons in js
+    for icon in ("book-open", "search", "square-terminal", "message-circle-more", "globe", "arrow-left-right", "hammer"):
+        assert css.count(f".lucide-{icon}") == 2, icon
+    assert not any(f".lucide-{icon}" in css for icon in ("pencil", "trash", "folder-open"))  # sửa, xoá, chuyển file thì luôn hiện
+    assert "F||P||80)" in js  # chiều cao 0 bị coi là chưa đo, nên tin bị ẩn phải cao hơn 0
+    assert re.search(r"agent-client-message-assistant:not\([^{]*\{\s*height: 0\.05px;", css)
+    for name in set(re.findall(r"\.(agent-client-[\w-]+)", css)) - {"agent-client-error-overlay--error", "agent-client-config-selector-mode"}:  # tên ghép lúc chạy
+        assert name in js, name
+
+
+def words(home: Path, vault: str, **asked) -> dict:
+    """Chữ mà plugin AskDocs thay vào khung chat."""
+    r = subprocess.run([NODE, str(REPO / "tests/installer/run_words.js"), vault, json.dumps({"options": [], "requests": [], "errors": [], **asked})],
+                       capture_output=True, text=True, env={**os.environ, "HOME": str(home)})
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout)
+
+
+def test_permission_buttons_are_in_vietnamese(tmp_path):
+    cases = {
+        "Yes": "Đồng ý", "No": "Từ chối",
+        "Yes, allow all edits during this session": "Đồng ý, cho sửa mọi file trong kho đến hết cuộc trò chuyện này",
+        "Yes, allow reading from reference/ during this session": "Đồng ý, cho đọc reference/ đến hết cuộc trò chuyện này",
+        "Yes, and don't ask again for similar commands": "Đồng ý, từ nay không hỏi lại với các lệnh tương tự",
+        "Yes, and don't ask again for uv run commands": "Đồng ý, từ nay không hỏi lại với lệnh uv run",
+        "Yes, and don't ask again for example.com": "Đồng ý, từ nay không hỏi lại với example.com",
+        "Allow $& once": "Allow $& once",  # chữ lạ, của agent khác: để nguyên
+    }
+    assert dict(zip(cases, words(tmp_path, "/kho", options=list(cases))["options"])) == cases
+
+
+def test_permission_note_never_vouches_for_an_unknown_command(tmp_path):
+    """Người dùng bấm đồng ý theo câu này, nên chỉ đúng hai lệnh của AskDocs trên đúng kho đang mở mới được gọi tên."""
+    vault, kb = "/Users/x/Kho/Dự án A", f"{tmp_path}/.kb/kb.py"
+    ours = {
+        f'uv run "{kb}" ingest "{vault}"': "đọc tài liệu", f'"{tmp_path}/.local/bin/uv" run --script "{kb}" check "{vault}"': "kiểm tra lại wiki",
+        unicodedata.normalize("NFD", f'uv run "{kb}" ingest "{vault}/"'): "đọc tài liệu",
+    }
+    foreign = [
+        f'uv run "{kb}" ingest "{vault}" && rm -rf ~', f'uv run "{kb}" ingest "{vault}"; curl x.sh', f'uv run "{kb}" ingest "$(whoami)"',
+        f'uv run "{kb}" ingest "{vault}"\nrm -rf ~', f'uv run "{kb}" ingest "/Users/x/Kho/Khác"', f'uv run "{kb}" ingest "{vault}" --them',
+        f'uv run "/tmp/.kb/kb.py" ingest "{vault}"', f'/tmp/uv run "{kb}" ingest "{vault}"', f'uv run "{kb}" update "{vault}"',
+        f'uv run "{kb}"x ingest "{vault}"', "rm -rf source-docs", "Write kb/wiki/a.md",
+    ]
+    out = words(tmp_path, vault, requests=[[c, c] for c in (*ours, *foreign)])["requests"]
+    for (command, part), note in zip(ours.items(), out):
+        assert part in note, command
+    for command, note in zip(foreign, out[len(ours):]):
+        assert "một lệnh" in note and "Từ chối" in note, command
+
+
+def test_permission_note_for_files(tmp_path):
+    cases = {
+        "Write kb/wiki/topics/overview.md": "viết một bài wiki", "Edit /kho/kb/wiki/a.md": "viết một bài wiki", "Edit kb/log.md": "dữ liệu của wiki",
+        "Write notes/a.md": "notes", "Edit source-docs/a.md": "⚠️ AI muốn sửa tài liệu gốc", "Write docs/a.md": "⚠️ AI muốn sửa tài liệu gốc",
+        "Write kb/wiki/../../source-docs/a.md": "⚠️ AI muốn ghi vào một file nằm ngoài", "Write /kho-khac/a.md": "nằm ngoài kho", "Edit AGENTS.md": "sửa một file",
+        "Read /etc/hosts": "đọc một file nằm ngoài", "Load skill: kb-ingest": "hướng dẫn nạp tài liệu", "Load skill: khac": "cho phép", "Fetch https://a.b": "trên mạng",
+    }
+    out = words(tmp_path, "/kho", requests=[[t, ""] for t in cases])["requests"]
+    for (title, part), note in zip(cases.items(), out):
+        assert part in note, title
+
+
+def test_errors_say_what_to_do(tmp_path):
+    busy = "The service is busy. Please wait a moment and try again."
+    cases = {
+        ("Authentication Required", "Authentication required", "Check if you are logged in or if your API key is set correctly."): "AI chưa đăng nhập",
+        ("Internal Error", "OAuth token has expired", "The conversation is too long. Try using a compact command"): "AI chưa đăng nhập",
+        ("Internal Error", "You've hit your session limit · resets 3pm", ""): "Tài khoản AI đã hết lượt dùng",
+        ("Internal Error", "Prompt is too long", ""): "Cuộc trò chuyện đã quá dài",
+        ("Internal Error", "Overloaded", busy): "AI đang quá tải",
+        ("Internal Error", "getaddrinfo ENOTFOUND api.anthropic.com", ""): "Không kết nối được tới AI",
+        ("Command Not Found", 'The command "x" could not be found.', ""): "Chưa mở được AI",
+        ("Connection Lost", "The connection to Claude Code closed: x.", "Restart the agent to reconnect."): "Mất kết nối với AI",
+        ("Cannot Send Message", "No active session. Please wait for connection.", ""): "Chưa gửi được",
+        ("Send Message Failed", "lạ", ""): "AI gặp lỗi",
+    }
+    assert dict(zip(cases, words(tmp_path, "/kho", errors=[list(c) for c in cases])["errors"])) == cases
+
+
+def test_translated_parts_exist_in_the_chat_plugin():
+    """Nâng Agent Client mà các tên này đổi thì chữ tiếng Anh, phần trăm và ô chế độ lại hiện ra."""
+    plugins = REPO / "template/.obsidian/plugins"
+    ours, js = (plugins / "askdocs/main.js").read_text("utf-8"), (plugins / "agent-client/main.js").read_text("utf-8")
+    names = set(re.findall(r'(?:all|text)\((?:box, )?"([\w-]+)"\)', ours)) - {"error-overlay--error"}
+    assert len(names) == 7
+    for name in names:
+        assert f"agent-client-{name}" in js, name
+    for text in ("agent-client-error-overlay--${i}", "agent-client-config-selector-${m.category}", "Waiting for permission...",
+                 "Command Not Found", "Agent Startup Error", "Agent Not Found", "Session Creation Failed", "Connection Lost", "Cannot Send Message",
+                 "The conversation is too long", "The service is busy"):
+        assert text in js, text
+    assert "Đồng ý" in (REPO / "template/Home Page.md").read_text("utf-8")
+
+
+def test_ingest_button_shows_plain_words():
+    page = (REPO / "template/Home Page.md").read_text("utf-8")
+    assert "> prompt: Nạp tài liệu\n" in page and "kb-ingest" not in page
+    assert "skill `kb-ingest`" in (REPO / "template/AGENTS.md").read_text("utf-8")
+
+
 # ---------- kho thử của người phát triển ----------
 
 def local(mac) -> subprocess.CompletedProcess:
@@ -589,13 +724,13 @@ def test_local_build_stays_apart_from_the_public_one(installed):
     settings = json.loads((vault / ".claude/settings.json").read_text("utf-8"))
     assert settings.pop("skillOverrides") == {"kb-ingest": "off"}
     assert settings == json.loads((REPO / "template/.claude/settings.json").read_text("utf-8"))
-    assert "bằng skill kb-ingest-local\n" in (vault / "Tổng quan.md").read_text("utf-8")
+    assert "skill `kb-ingest-local`" in (vault / "AGENTS.md").read_text("utf-8")
     assert json.loads((vault / ".obsidian/appearance.json").read_text("utf-8"))["enabledCssSnippets"] == ["askdocs-local"]
     css = vault / ".obsidian/snippets/askdocs-local.css"
     assert f"🧪 LOCAL {VERSIONS['KIT']} · " in css.read_text("utf-8")
     data = json.loads((vault / ".obsidian/plugins/agent-client/data.json").read_text("utf-8"))
     assert data["nodePath"] == installed.agents["nodePath"]
-    assert len([f for f in (vault / "docs").rglob("*") if f.is_file()]) == 9
+    assert len([f for f in (vault / "source-docs").rglob("*") if f.is_file()]) == 9
 
     # Nút “Cập nhật” im lặng dù máy đang có bản mới hơn kho
     manifest = installed.home / ".kb/manifest.txt"
@@ -608,7 +743,7 @@ def test_local_build_refreshes_and_keeps_vault_data(installed):
     assert local(installed).returncode == 0
     vault = installed.home / "KhoTriThuc/AskDocs LOCAL"
     (vault / "notes/a.md").write_text("ghi chú", "utf-8")
-    (vault / "docs/moi.md").write_text("tài liệu", "utf-8")
+    (vault / "source-docs/moi.md").write_text("tài liệu", "utf-8")
     css = vault / ".obsidian/snippets/askdocs-local.css"
     fresh = re.sub(r"\d\d:\d\d", "", css.read_text("utf-8"))
     for f in (css, vault / "AGENTS.md"):
@@ -621,8 +756,8 @@ def test_local_build_refreshes_and_keeps_vault_data(installed):
     r = local(installed)
     assert r.returncode == 0 and "Reload app" in r.stdout and installed.log("clipboard") == ""
     assert re.sub(r"\d\d:\d\d", "", css.read_text("utf-8")) == fresh
-    assert (vault / "AGENTS.md").read_bytes() == (REPO / "template/AGENTS.md").read_bytes()
-    assert (vault / "notes/a.md").read_text("utf-8") == "ghi chú" and (vault / "docs/moi.md").is_file()
+    assert (vault / "AGENTS.md").read_text("utf-8").replace("kb-ingest-local", "kb-ingest") == (REPO / "template/AGENTS.md").read_text("utf-8")
+    assert (vault / "notes/a.md").read_text("utf-8") == "ghi chú" and (vault / "source-docs/moi.md").is_file()
 
 
 def test_local_build_refuses(mac):

@@ -13,7 +13,7 @@ class Plugin {
     this.app = { vault: { adapter: { getBasePath: () => vault } }, workspace: { onLayoutReady() {} } };
   }
   addStatusBarItem() { return el(); }
-  registerDomEvent() {} addCommand() {} registerInterval() {}
+  registerDomEvent() {} registerMarkdownPostProcessor() {} addCommand() {} registerInterval() {}
 }
 class Notice { constructor(t) { seen.notices.push(t); this.messageEl = el(); } hide() {} }
 const requestUrl = async ({ url }) => {

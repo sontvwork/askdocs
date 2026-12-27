@@ -3,7 +3,7 @@
   "name": "AskDocs",
   "version": "0.3.1",
   "minAppVersion": "1.8.7",
-  "description": "Báo khi AskDocs có bản mới và cập nhật ngay trong Obsidian.",
+  "description": "Cập nhật AskDocs ngay trong Obsidian, giúp khung chat hiện tiếng Việt và link luôn mở đúng file.",
   "author": "sontvwork",
   "authorUrl": "https://github.com/sontvwork/askdocs",
   "isDesktopOnly": true

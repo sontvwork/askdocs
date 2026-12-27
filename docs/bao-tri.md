@@ -9,7 +9,7 @@ Cho người sửa code. Người dùng đọc [README](../README.md) và [hư�
 | `scripts/kb.py` | Tạo kho, chuyển tài liệu sang Markdown, kiểm tra kho. Không gọi AI | `~/.kb/` |
 | `vendor/llm-wiki-lint/` | Script lint của nvk/llm-wiki, chép nguyên văn | `~/.kb/` |
 | `skills/kb-ingest/` | Hướng dẫn cho agent biên soạn wiki | `~/.claude/skills/`, `~/.agents/skills/` |
-| `template/` | Kho mẫu: quy tắc hỏi đáp, trang Tổng quan, cấu hình Obsidian, plugin Agent Client và plugin AskDocs | `~/.kb/template/` |
+| `template/` | Kho mẫu: quy tắc hỏi đáp, trang Home Page, cấu hình Obsidian, plugin Agent Client và plugin AskDocs | `~/.kb/template/` |
 | `installer/` | Cài, gỡ, “Tạo kho mới” cho macOS và Windows | Nút trên Desktop |
 | `tests/` | Test tự động và bộ tài liệu mẫu | Không cài |
 | `docs/` | Hướng dẫn cho người dùng | Không cài |
@@ -47,6 +47,14 @@ Lần đầu, lệnh tạo kho `~/KhoTriThuc/AskDocs LOCAL` kèm tài liệu m�
 
 Muốn làm lại từ đầu: xoá thư mục kho rồi chạy lại lệnh.
 
+## Tên thư mục tài liệu
+
+Kho mới dùng `source-docs/`. Kho tạo bằng bản 0.3.1 trở về trước dùng `docs/`: `kb.py` tự nhận ra, và `kb.py update` ghi đúng tên đó vào `AGENTS.md`, `Home Page.md` của kho. Muốn chuyển kho cũ sang tên mới: đổi tên thư mục `docs` thành `source-docs`, rồi chạy `kb.py update`. Không phải nạp lại.
+
+## Đổi tên file trong kho mẫu
+
+Trang chính trước đây tên `Tổng quan.md`, nay là `Home Page.md`. `kb.py update` đổi tên file đó trong kho cũ một lần; người dùng đã sửa trang thì bản của họ được cất vào `.askdocs/backup/`. Đổi tên file khác của kho mẫu: thêm một dòng vào `RENAMED` trong `kb.py`.
+
 ## Phát hành bản mới
 
 1. Tăng `KIT` trong `installer/versions.txt` và `version` trong `template/.obsidian/plugins/askdocs/manifest.json`. Hai số phải giống nhau.
@@ -65,7 +73,7 @@ Plugin `template/.obsidian/plugins/askdocs/` đọc `version.json` của bản p
 
 1. Tải `AskDocs.zip`, đối chiếu sha256, giải nén vào thư mục tạm.
 2. Chạy bộ cài với `KB_AUTO=1`: không hiện hộp thoại, không cài thêm phần mềm. Lỗi giữa chừng thì bản cũ được trả lại.
-3. Chạy `kb.py update <kho>`: thay quy tắc, plugin và cấu hình của **kho đang mở**. Không đụng tới `docs/`, `kb/`, `notes/` và giao diện Obsidian. File AskDocs mà người dùng đã sửa được cất vào `.askdocs/backup/` trong kho.
+3. Chạy `kb.py update <kho>`: thay quy tắc, plugin và cấu hình của **kho đang mở**. Không đụng tới `source-docs/`, `kb/`, `notes/` và giao diện Obsidian. File AskDocs mà người dùng đã sửa được cất vào `.askdocs/backup/` trong kho.
 
 Kho khác trên cùng máy sẽ hiện nút khi được mở, và chỉ chạy bước 3. Kho tạo trước bản 0.3.0 chưa có plugin này; chạy một lần `uv run --script ~/.kb/kb.py update <kho>` là có.
 
@@ -88,8 +96,10 @@ Ai phát hành được trên repo này thì chạy được code trên máy m�
    - Vá lại `main.js`: tìm “Agent Update Available”, thêm `return null;` vào đầu hàm chứa chuỗi đó. Không vá thì khung chat bảo người dùng chạy `npm install -g`, lệnh này không cập nhật bản riêng trong `~/.kb/acp`.
    - Cũng trong `main.js`: tìm “Start a conversation with”, thay cả câu bằng tên agent, thêm class `askdocs-agent-name` và thuộc tính `data-agent`. Đoạn vá đầy đủ nằm trong test ở dòng dưới; phần trình bày nằm trong `styles.css` của plugin AskDocs.
    - Sửa tên hàm, hai đoạn vá và sha256 trong `test_plugin_is_the_release_plus_our_patches`.
+   - Phần ẩn các bước AI làm và dòng “Đang đọc tài liệu...” trong `styles.css` của plugin AskDocs dựa vào tên class và icon của `main.js`. `test_hidden_steps_match_the_chat_plugin` báo khi các tên này đổi. Tin nhắn bị ẩn phải cao hơn 0 (đang để `0.05px`): hàm `measureElement` của khung chat coi 0 là chưa đo được và chừa khoảng trống. Muốn xem lại các bước để tìm lỗi: Cmd+P, “Hiện/ẩn các bước AI làm”; lệnh này cũng hiện lại phần trăm ngữ cảnh và ô chế độ quyền.
+   - Hộp xin quyền và lỗi được dịch trong `main.js` của plugin AskDocs (`OPTIONS`, `ERRORS`, `explainRequest`). Chữ lạ thì giữ tiếng Anh. Chữ trên nút do phần kết nối `claude-agent-acp` đặt, nên nâng phần đó cũng cần xem lại `dist/permissions/options/`. Câu giải thích chỉ gọi tên lệnh khi khớp đúng hai lệnh của AskDocs trên đúng kho đang mở; đừng nới chỗ này, vì người dùng bấm đồng ý theo câu đó.
 3. Giữ `data.json`, và kiểm tra bản mới còn dùng các khoá này:
-   - `autoAllowPermissions: false`: luôn hỏi quyền.
+   - `autoAllowPermissions: false`: AI xin quyền thì để người dùng trả lời.
    - `autoMentionActiveNote: false`: nếu bật, lệnh `/` có thể bị gửi thành văn bản thường.
    - `presetAgents`, `defaultAgentId`, `nodePath`: bộ cài ghi vào `~/.kb/agents.json`, `kb.py init` trộn vào kho.
 4. Tạo kho mới, mở bằng Obsidian, bấm Trust, thử nút “Nạp tài liệu” và hộp xin quyền.
@@ -134,7 +144,8 @@ Sửa `docs/huong-dan.html`, rồi xuất lại PDF và kiểm tra vẫn vừa m
 ## Điều cần giữ
 
 - Không lưu API key; mỗi agent dùng tài khoản người dùng đã đăng nhập.
-- `template/.claude/settings.json` bắt Claude Code hỏi quyền và tắt các connector của tài khoản (Gmail, Drive, Calendar, Notion). Bỏ file này thì phiên chat trong kho chạy lệnh không hỏi và đọc được các nguồn đó.
+- `template/.claude/settings.json` giữ ba lớp chặn cho Claude Code: cấm sửa tài liệu gốc, cấm đọc ngoài kho, tắt các connector của tài khoản (Gmail, Drive, Calendar, Notion). Lệnh chạy trên máy vẫn có thể lọt qua hai lớp đầu, phần đó do chế độ auto xét.
+- Chế độ auto: Claude Code bỏ qua `"defaultMode": "auto"` ghi trong kho, vì không cho một thư mục tự nới quyền. Để trống `defaultMode` thì phần kết nối `claude-agent-acp` tự vào auto (`resolveInitialPermissionMode` trong `dist/session-mode.js`); nâng phần đó thì xem lại hàm này. Máy đã đặt `defaultMode` trong `~/.claude/settings.json`, hoặc công ty tắt auto, thì theo máy. Mở lại cuộc trò chuyện cũ thì giữ chế độ cũ.
 - Cũng file đó đặt model mặc định là `sonnet`, effort `low`, và chỉ hiện bốn tên tắt `fable`, `opus`, `sonnet`, `haiku`. Tên tắt luôn trỏ tới bản mới nhất, nên đừng thay bằng tên có số phiên bản.
 - `template/CLAUDE.md` chỉ có `@AGENTS.md`. Sửa quy tắc ở `AGENTS.md`.
 - Không commit tài liệu khách hàng hoặc kho đã tạo vào repo này.

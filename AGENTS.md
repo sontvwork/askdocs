@@ -13,8 +13,8 @@ Cấu trúc, cách phát hành, cách nâng phiên bản: đọc [docs/bao-tri.m
 
 - **Repo công khai:** không commit tài liệu khách hàng, tên thật, email, đường dẫn máy cá nhân. Commit bằng email noreply của GitHub.
 - **Chỉ push hoặc phát hành khi được yêu cầu.**
-- **Dữ liệu người dùng:** cài và cập nhật không bao giờ ghi vào `docs/`, `kb/`, `notes/` của kho.
-- **Quyền:** không nới `template/.claude/settings.json` (hỏi quyền, tắt connector) và `autoAllowPermissions: false`.
+- **Dữ liệu người dùng:** cài và cập nhật không bao giờ ghi vào `source-docs/` (kho cũ: `docs/`), `kb/`, `notes/` của kho.
+- **Quyền:** Claude Code chạy ở chế độ auto. Không nới phần chặn trong `template/.claude/settings.json` (cấm sửa tài liệu gốc, cấm đọc ngoài kho, tắt connector) và `autoAllowPermissions: false`.
 - **Code bên thứ ba:** không sửa `vendor/` và `template/.obsidian/plugins/agent-client/main.js`, trừ đoạn vá đã ghi trong `NOTICE`.
 - **Bản local tách khỏi bản public:** mọi dấu hiệu của bản local chỉ do `scripts/local.sh` thêm lúc chạy, không đưa vào `template/` hay `skills/`.
 - **Hai hệ điều hành:** sửa bộ cài macOS thì sửa cả bản Windows. Script macOS phải chạy được trên bash 3.2.
