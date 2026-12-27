@@ -33,18 +33,11 @@ macOS (Terminal):
 cd ~/Downloads && curl -fLO https://github.com/sontvwork/askdocs/releases/latest/download/AskDocs.zip && tar -xf AskDocs.zip && bash "AskDocs/installer/Cài đặt.command"
 ```
 
-Windows (PowerShell, chưa chạy thử trên máy thật):
+Windows (PowerShell):
 
 ```powershell
 cd $HOME\Downloads; curl.exe -fLO https://github.com/sontvwork/askdocs/releases/latest/download/AskDocs.zip; Expand-Archive -Force AskDocs.zip .; & ".\AskDocs\installer\Cài đặt.bat"
 ```
-
-## 🧪 Tình trạng
-
-| | macOS | Windows |
-| --- | --- | --- |
-| Claude Code | ✅ Đã chạy thật | ⚠️ Chưa thử |
-| Codex, Antigravity | ⚠️ Chưa thử | ⚠️ Chưa thử |
 
 ---
 

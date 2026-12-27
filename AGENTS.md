@@ -34,4 +34,4 @@ uv run --no-project --with pytest pytest tests/installer -q
 
 Muốn xem trong Obsidian thật: nhờ người dùng chạy `scripts/local.sh`. Lệnh này chỉ ghi vào kho `~/KhoTriThuc/AskDocs LOCAL`.
 
-Windows, Codex và Antigravity chưa từng chạy thật: nói rõ điều này khi báo kết quả liên quan.
+Đừng ghi việc chưa test vào tài liệu hay báo cáo: chủ repo nhờ người khác test trên máy của họ.

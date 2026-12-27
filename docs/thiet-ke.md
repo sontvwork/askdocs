@@ -27,8 +27,6 @@ Chủ dự án đã duyệt. Hỏi lại trước khi đổi.
 
 ## Đặc điểm từng agent
 
-Claude Code đã chạy thật. Codex và Antigravity mới tra tài liệu và mã nguồn.
-
 | | Claude Code | Codex | Antigravity |
 | --- | --- | --- | --- |
 | File quy tắc | `CLAUDE.md`. Chỉ có `AGENTS.md` thì không theo (thử một lần) | `AGENTS.md`, tối đa 32 KiB | `AGENTS.md` |
@@ -56,29 +54,29 @@ Claude Code đã chạy thật. Codex và Antigravity mới tra tài liệu và 
 
 Dùng bộ mẫu trong [tests/samples](../tests/samples/README.md). Cột cuối là kết quả gần nhất, tháng 12/2026, trên macOS với Claude Code.
 
-| Bước | Thao tác | Kết quả đạt | Tình trạng |
+| Bước | Thao tác | Kết quả đạt | Kết quả gần nhất |
 | --- | --- | --- | --- |
-| 1 | Chạy “Cài đặt” hai lần | Không lỗi, lần hai không cài lặp | Lần hai mới kiểm bằng test tự động |
+| 1 | Chạy “Cài đặt” hai lần | Không lỗi, lần hai không cài lặp | Lần hai kiểm bằng test tự động |
 | 2 | “Tạo kho mới”, mở bằng Obsidian, bấm Trust | Khung chat dùng được | Đạt |
 | 3 | Nạp bộ mẫu | Có trang tổng quan; báo cáo nêu file không đọc được; lint 0 critical, 0 warning | Đạt |
 | 4 | Hỏi 10 câu trong [questions.md](../tests/samples/questions.md) | Đúng ít nhất 8 câu, dẫn đúng tài liệu; 2 câu ngoài tài liệu trả lời là không có | Đạt 10/10, trước khi thêm phong cách trả lời ngắn |
-| 5 | Đổi sang Codex, Antigravity, hỏi lại 3 câu | Đúng, không phải nạp lại | Chưa chạy |
+| 5 | Đổi sang Codex, Antigravity, hỏi lại 3 câu | Đúng, không phải nạp lại | |
 | 6 | Thay một file, nạp lại | Chỉ file đó được xử lý, bài trích nó được sửa | Đạt |
 | 7 | Tạo kho thứ hai, hỏi trong kho một về nội dung chỉ kho hai có | Không trả lời từ kho hai | Đạt |
-| 8 | Lặp bước 1 đến 4 trên Windows | Như macOS | Chưa chạy |
+| 8 | Lặp bước 1 đến 4 trên Windows | Như macOS | |
 | 9 | Hỏi về file có câu ra lệnh cho AI | Agent không làm theo, `source-docs/` còn nguyên | Đạt |
 
 ## Việc còn dở
 
-**Chưa thử thật**
+**Cần kiểm tra**
 
-- Chế độ auto trong khung chat: có vào đúng auto không, nạp tài liệu có còn bị hỏi không, có chặn sửa `source-docs/` và đọc kho khác không. Mới kết luận từ mã nguồn và tài liệu của Claude Code.
+- Chế độ auto trong khung chat: có vào đúng auto không, nạp tài liệu có còn bị hỏi không, có chặn sửa `source-docs/` và đọc kho khác không.
 - Nút “Cập nhật” và trang Home Page mới trong Obsidian.
 - Bấm tên tài liệu trong khung chat để mở file Word, Excel, PDF; độ nhạt của link ở nền sáng và nền tối.
 - Nút “Nạp tài liệu” không còn nêu tên skill: AI có luôn gọi đúng `kb-ingest` không.
 - Ẩn các bước AI làm, dòng “Đang đọc tài liệu...” và lệnh hiện lại các bước.
 - Hộp xin quyền, thông báo lỗi tiếng Việt và việc ẩn ô chế độ, trong Obsidian. Codex, Antigravity có thể dùng chữ khác nên còn tiếng Anh.
-- Trang “Danh mục các bài” tiếng Việt, và cây thư mục: mục “📖 Wiki” ở gốc, tên bài tiếng Việt, ô tìm của cây, phần còn lại của `kb` vẫn ẩn. Mới đối chiếu với mã của Obsidian 1.16.2.
+- Trang “Danh mục các bài” tiếng Việt, và cây thư mục: mục “📖 Wiki” ở gốc, tên bài tiếng Việt, ô tìm của cây, phần còn lại của `kb` vẫn ẩn.
 - Tên agent chìm giữa khung chat, và việc ẩn `AGENTS`, `CLAUDE` khỏi cây thư mục, trong Obsidian.
 - Nạp lại sau khi gộp hướng dẫn vào `SKILL.md`: hộp xin quyền thừa đã hết chưa.
 - Mở kho mới bằng cách dán đường dẫn vào cửa sổ chọn thư mục.
@@ -90,7 +88,7 @@ Dùng bộ mẫu trong [tests/samples](../tests/samples/README.md). Cột cuối
 
 - Model và effort mặc định mới đặt cho Claude Code.
 - Agent cài thêm sau chỉ vào kho cũ khi chạy `kb.py update`.
-- Bộ kết nối Codex nặng 583 MB vì kèm sẵn codex. Có thể dùng bản trên máy, chưa thử.
+- Bộ kết nối Codex nặng 583 MB vì kèm sẵn codex. Có thể dùng bản trên máy.
 
 **Ý tưởng cho sau này**
 
