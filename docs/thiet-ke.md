@@ -16,7 +16,8 @@ Chủ dự án đã duyệt. Hỏi lại trước khi đổi.
 | Giữ định dạng của llm-wiki và dùng lint của nó, nhưng không gọi lệnh `/wiki:*` | Có sẵn đặc tả và bộ kiểm tra; các lệnh đó chỉ chạy trên Claude Code |
 | Kho không nằm trong repo code. Thư mục kho không bắt đầu bằng dấu chấm | Tránh commit nhầm tài liệu khách hàng; Obsidian ẩn thư mục có dấu chấm |
 | Hỏi trước khi biên soạn quá 400.000 ký tự | Kho lớn tốn nhiều token |
-| Thư mục tài liệu tên `source-docs`, tên thật chứ không chỉ đổi chữ hiển thị. `kb` ẩn khỏi cây thư mục nhưng giữ tên | Người dùng hiểu ngay chỗ bỏ tài liệu, thấy cùng một tên trong Obsidian và Finder. Đổi `kb` thành thư mục có dấu chấm thì link tới wiki không mở được |
+| Thư mục tài liệu tên `source-docs`, tên thật chứ không chỉ đổi chữ hiển thị; cây thư mục chỉ thêm emoji và viết cho dễ đọc. `kb` ẩn khỏi cây thư mục nhưng giữ tên, trừ phần wiki (dòng dưới) | Người dùng hiểu ngay chỗ bỏ tài liệu, thấy cùng một tên trong Obsidian và Finder. Đổi `kb` thành thư mục có dấu chấm thì link tới wiki không mở được |
+| Cây thư mục hiện `kb/wiki` ở gốc với tên “📖 Wiki”, tên nhóm và tên bài bằng tiếng Việt; các mục khác ở gốc hiện là “📝 Notes”, “📥 Source Docs”, “🏠 Home Page”. Chỉ đổi cách hiện, không chuyển file | BA quen tìm bài trong cây. Chuyển hoặc chép file thì hỏng link, lệch định dạng llm-wiki hoặc có hai bản |
 | Kho tạo bằng bản 0.3.1 trở về trước giữ thư mục `docs`; công cụ hiểu cả hai tên | Cập nhật không đụng vào dữ liệu người dùng |
 | Trích dẫn giữ nguyên tên file gốc, bấm được, chữ nhỏ và nhạt | Tên tài liệu thường là tiếng Nhật; người đọc cần chú ý vào nội dung |
 | Ẩn các bước AI đọc, tìm, chạy lệnh trong khung chat; bước sửa, xoá file và hộp xin quyền vẫn hiện | Tester, BA không cần các dòng đó, nhưng phải thấy khi AI đổi file |
@@ -48,6 +49,7 @@ Claude Code đã chạy thật. Codex và Antigravity mới tra tài liệu và 
 - `obsidian://open?path=` có thể báo “Vault not found” với kho chưa từng mở. Vì vậy “Tạo kho mới” mở màn hình chọn kho để người dùng tự chọn.
 - Cửa sổ chọn thư mục của Obsidian không mở đúng chỗ Finder đang hiện, người dùng không tìm ra kho. Vì vậy script chép sẵn đường dẫn để dán vào.
 - Khung chat không tự hiện sau khi bấm Trust. Nút “Nạp tài liệu” ở trang Home Page sẽ mở nó.
+- Cây thư mục không có API chính thức. Plugin AskDocs thay `getSortedFolderItems`, `updateTitle` và `setSearchFilter` trên từng đối tượng của cây; thiếu hàm nào thì cây trở về ẩn cả `kb`. Ô mở nhanh tìm theo tên file và `aliases`, không theo `title`, nên `kb.py check` ghi tiêu đề vào `aliases`.
 - Agent Client lưu lịch sử chat dạng chữ thường trong kho.
 
 ## Kịch bản nghiệm thu
@@ -76,7 +78,7 @@ Dùng bộ mẫu trong [tests/samples](../tests/samples/README.md). Cột cuối
 - Nút “Nạp tài liệu” không còn nêu tên skill: AI có luôn gọi đúng `kb-ingest` không.
 - Ẩn các bước AI làm, dòng “Đang đọc tài liệu...” và lệnh hiện lại các bước.
 - Hộp xin quyền, thông báo lỗi tiếng Việt và việc ẩn ô chế độ, trong Obsidian. Codex, Antigravity có thể dùng chữ khác nên còn tiếng Anh.
-- Trang “Danh mục các bài” tiếng Việt, và việc ẩn `kb` khỏi cây thư mục.
+- Trang “Danh mục các bài” tiếng Việt, và cây thư mục: mục “📖 Wiki” ở gốc, tên bài tiếng Việt, ô tìm của cây, phần còn lại của `kb` vẫn ẩn. Mới đối chiếu với mã của Obsidian 1.16.2.
 - Tên agent chìm giữa khung chat, và việc ẩn `AGENTS`, `CLAUDE` khỏi cây thư mục, trong Obsidian.
 - Nạp lại sau khi gộp hướng dẫn vào `SKILL.md`: hộp xin quyền thừa đã hết chưa.
 - Mở kho mới bằng cách dán đường dẫn vào cửa sổ chọn thư mục.

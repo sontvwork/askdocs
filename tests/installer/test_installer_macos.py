@@ -8,6 +8,7 @@ và thư mục nhà thật không bị ghi. node và uv là bản thật (lần 
 Thêm KB_TEST_REAL_NPM=1 để chạy cả bài tải gói claude-agent-acp thật (khoảng 80 MB).
 Script Windows chỉ được kiểm bảng mã, xuống dòng và dấu nháy; không chạy ở đây.
 """
+import ast
 import hashlib
 import json
 import os
@@ -594,6 +595,58 @@ def test_chat_links_point_at_real_files(tmp_path):
     out = json.loads(r.stdout)
     assert dict(zip(cases, out["chat"])) == cases
     assert out["note"] == "khong-co.md"  # ghi chú của người dùng thì không đụng tới
+
+
+def file_tree(files: dict, **asked) -> dict:
+    r = subprocess.run([NODE, str(REPO / "tests/installer/run_tree.js"), json.dumps({"files": files, **asked})], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout)
+
+
+WIKI_FILES = {
+    "Home Page.md": None, "source-docs/spec/a.docx": None, "notes/n.md": "Tiêu đề ghi chú", "kb/log.md": None, "kb/raw/articles/a.md": "a.docx",
+    "kb/wiki/_index.md": None, "kb/wiki/theses/_index.md": None, "kb/wiki/references/_index.md": None, "kb/wiki/references/ma-loi.md": "Mã lỗi",
+    "kb/wiki/concepts/_index.md": None, "kb/wiki/concepts/a-huy.md": "Quy tắc huỷ phòng", "kb/wiki/concepts/z-an.md": "Ẩn phòng",
+    "kb/wiki/topics/_index.md": None, "kb/wiki/topics/dat-phong.md": "Đặt phòng", "kb/wiki/topics/overview.md": "Tổng quan dự án",
+    "kb/wiki/topics/chua-co-ten.md": None,
+}
+
+
+def test_wiki_is_in_the_file_tree():
+    out = file_tree(WIKI_FILES, search="quy tắc huỷ")
+    wiki, rest = out["shown"][0], out["shown"][1:]
+    # Các _index trong từng nhóm và cả kb do styles.css ẩn
+    assert wiki == ["📖 Wiki", [
+        "Danh mục các bài",
+        ["🧭 Luồng, màn hình, tính năng", ["Tổng quan dự án", "_index", "chua-co-ten", "Đặt phòng"]],
+        ["📘 Khái niệm, quy tắc", ["_index", "Ẩn phòng", "Quy tắc huỷ phòng"]],
+        ["🗂️ Bảng tra cứu", ["_index", "Mã lỗi"]],
+    ]]
+    assert [x if isinstance(x, str) else x[0] for x in rest] == ["kb", "📝 Notes", "📥 Source Docs", "🏠 Home Page"]
+    assert "wiki" not in [x[0] for x in rest[0][1]] and ["💡 Nhận định", ["_index"]] in rest[0][1]  # nhóm rỗng nằm trong kb bị ẩn
+    assert rest[1] == ["📝 Notes", ["n"]]  # ghi chú của người dùng giữ tên file
+    assert out["rename"]["kb/wiki/concepts/a-huy.md"] == "a-huy" and out["rename"]["source-docs"] == "source-docs"  # đổi tên thì thấy tên file thật
+    assert out["found"] == ["kb/wiki/concepts/a-huy.md"] and out["cleared"]
+    assert out["idle"] and out["renamed"] == "Tên mới"
+    assert out["broken"] == 4 and out["after"] == out["before"]  # lỗi hoặc tắt plugin thì cây như cũ
+
+
+def test_wiki_tree_edge_cases():
+    assert file_tree({"Home Page.md": None, "a/b.md": "B"})["shown"] == [["a", ["b"]], "🏠 Home Page"]
+    # Kho cũ dùng docs; kho đã có source-docs thì docs là thư mục của người dùng
+    assert file_tree({"docs/a.md": None, "a/notes/b.md": None})["shown"] == [["a", [["notes", ["b"]]]], ["📥 Docs", ["a"]]]
+    assert file_tree({"docs/a.md": None, "source-docs/b.md": None})["shown"] == [["docs", ["a"]], ["📥 Source Docs", ["b"]]]
+    empty = file_tree({p: t for p, t in WIKI_FILES.items() if not p.startswith("kb/wiki/") or p.endswith("_index.md")})
+    assert empty["shown"][0] == ["📖 Wiki", ["Danh mục các bài"]]
+    # Người dùng chọn cách sắp xếp khác thì theo Obsidian
+    assert file_tree(WIKI_FILES, sort="byModifiedTime")["shown"][0][1][2][1] == ["_index", "Quy tắc huỷ phòng", "Ẩn phòng"]
+
+
+def test_wiki_tree_names_match_the_catalog():
+    js = (REPO / "template/.obsidian/plugins/askdocs/main.js").read_text("utf-8")
+    shelves = re.search(r"^SHELVES = (\{.*?\})", (REPO / "scripts/kb.py").read_text("utf-8"), re.M | re.S)
+    ours = re.search(r"^const SHELVES = \{(.*?)\};", js, re.M | re.S)
+    assert re.findall(r'(\w+): "(.+?)"', ours[1]) == list(ast.literal_eval(shelves[1]).items())
 
 
 def test_hidden_steps_match_the_chat_plugin():

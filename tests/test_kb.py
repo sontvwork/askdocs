@@ -839,7 +839,7 @@ def test_present_but_unreadable_is_not_missing(run, ws, kb, tmp_path, monkeypatc
 def old_ws(run, template, tmp_path):
     """Kho tạo bằng bản 0.3.1 trở về trước."""
     for name in ("AGENTS.md", "Home Page.md"):
-        (template / name).write_text("Chép vào source-docs/ nhé", "utf-8")
+        (template / name).write_text("Chép vào source-docs/ (**Source Docs**) nhé", "utf-8")
     d = tmp_path / "kho-cu"
     run("init", d)
     (d / "source-docs").rename(d / "docs")
@@ -849,7 +849,7 @@ def old_ws(run, template, tmp_path):
 def test_old_workspace_keeps_docs(run, old_ws):
     assert run("update", old_ws)["backed_up"] == []
     for name in ("AGENTS.md", "Home Page.md"):
-        assert (old_ws / name).read_text("utf-8") == "Chép vào docs/ nhé"
+        assert (old_ws / name).read_text("utf-8") == "Chép vào docs/ (**Docs**) nhé"
     (old_ws / "docs/a.md").write_text("một", "utf-8")
     raws = run("ingest", old_ws)["added"]
     assert 'source: "doc:docs/a.md"' in raw_text(old_ws, raws[0])
@@ -864,7 +864,7 @@ def test_renaming_docs_does_not_ingest_again(run, old_ws):
     first = run("ingest", old_ws)["added"]
     (old_ws / "docs").rename(old_ws / "source-docs")
     run("update", old_ws)
-    assert (old_ws / "AGENTS.md").read_text("utf-8") == "Chép vào source-docs/ nhé"
+    assert (old_ws / "AGENTS.md").read_text("utf-8") == "Chép vào source-docs/ (**Source Docs**) nhé"
     out = run("ingest", old_ws)
     assert (out["added"], out["changed"], out["missing"], out["unchanged"]) == ([], [], [], 3)
     (old_ws / "source-docs/a.md").write_text("một, sửa", "utf-8")
@@ -1071,6 +1071,29 @@ def test_check_merges_double_links(run, ws):
     assert run("check", ws)["ok"]
     assert f.read_text("utf-8").endswith("- [Đăng nhập](../concepts/dang-nhap.md)\n"
                                          "- [Lỗi](../concepts/dang-nhap.md#Lỗi): x\n- " + keep + "\n")
+
+
+@pytest.mark.parametrize("before, after", [
+    (None, ["Quy tắc: huỷ"]),
+    ('["キャンセル, 規定", 2024]', ["Quy tắc: huỷ", "キャンセル, 規定", "2024"]),
+    ('\n  - "A"\n  - B', ["Quy tắc: huỷ", "A", "B"]),
+    ("[]", ["Quy tắc: huỷ"]),
+    ('["A", "Quy tắc: huỷ"]', ["A", "Quy tắc: huỷ"]),
+])
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+def test_check_adds_title_to_aliases(run, ws, kb, before, after, newline):
+    put(ws, "a.md", "x")
+    raws = run("ingest", ws)["added"]
+    f = article(ws, "concepts/huy", raws, title='"Quy tắc: huỷ"', aliases=before)
+    f.write_bytes(f.read_text("utf-8").replace("\n", newline).encode())
+    old = {k: v for k, v in kb.front(f).items() if k != "aliases"}
+    assert run("check", ws)["ok"]
+    text = f.read_bytes().decode()
+    m = kb.front(f)
+    assert m.pop("aliases") == after and m == old
+    assert text.count("aliases:") == 1 and text.count("\n") == text.count(newline) and text.endswith(f"# Bài{newline}{newline}Nội dung.{newline}")
+    run("check", ws)
+    assert f.read_bytes().decode() == text
 
 
 def test_check_without_articles(run, ws):
