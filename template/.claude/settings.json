@@ -3,7 +3,8 @@
   "effortLevel": "low",
   "availableModels": ["fable", "opus", "sonnet", "haiku"],
   "permissions": {
-    "defaultMode": "default"
+    "deny": ["Edit(/source-docs/**)", "Edit(/docs/**)"],
+    "blockReadsOutsideWorkingDirectories": true
   },
   "disableClaudeAiConnectors": true
 }

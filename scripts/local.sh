@@ -59,11 +59,12 @@ def add(rel, extra):
 # Tên skill phải khác bản public: trùng tên thì Claude Code chạy bản trong ~/.claude/skills
 swap(".claude/skills/kb-ingest-local/SKILL.md", ("name: kb-ingest\n", "name: kb-ingest-local\n"),
      ("<home>/.kb/kb.py", f"{repo}/scripts/kb.py"), ("`~/.kb/`", f"`{repo}/scripts/`"))
-swap("Tổng quan.md", ("skill kb-ingest\n", "skill kb-ingest-local\n"))
+swap("AGENTS.md", ("skill `kb-ingest`", "skill `kb-ingest-local`"))
 add(".claude/settings.json", {"skillOverrides": {"kb-ingest": "off"}})
 # Bấm “Cập nhật” ở đây sẽ cài bản public vào máy và ghi đè kho thử
 swap(".obsidian/plugins/askdocs/main.js", ("  async check(asked = false) {\n", "  async check(asked = false) {\n"
-     '    if (asked) new Notice("Đây là bản local. Để cập nhật, chạy scripts/local.sh.");\n    return;\n'))
+     '    if (asked) new Notice("Đây là bản local. Để cập nhật, chạy scripts/local.sh.");\n    return;\n'),
+     ('const tool = () => path.join(root(), "kb.py");', f"const tool = () => {json.dumps(repo + '/scripts/kb.py')};"))
 add(".obsidian/appearance.json", {"enabledCssSnippets": ["askdocs-local"]})
 (root / ".obsidian/snippets/askdocs-local.css").write_text(f"""/* scripts/local.sh ghi file này */
 body::after {{
@@ -117,10 +118,10 @@ fi
 kb init "$VAULT"
 touch "$MARK"
 if "$UV" run --script tests/samples/make_samples.py "$TMP/mau" >"$TMP/mau.txt" 2>&1; then
-  cp -R "$TMP/mau/docs/." "$VAULT/docs/"
+  cp -R "$TMP/mau/source-docs/." "$VAULT/source-docs/"
 else
   tail -n 3 "$TMP/mau.txt" >&2
-  echo "Chưa tạo được tài liệu mẫu. Kho vẫn dùng được, bạn tự chép tài liệu vào docs."
+  echo "Chưa tạo được tài liệu mẫu. Kho vẫn dùng được, bạn tự chép tài liệu vào source-docs."
 fi
 echo "Đã tạo kho “AskDocs LOCAL”: $label"
 next_step

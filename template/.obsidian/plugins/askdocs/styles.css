@@ -21,7 +21,118 @@
 
 /* File quy tắc cho AI ở gốc kho: ẩn khỏi cây thư mục để không bị sửa nhầm. AI vẫn đọc bình thường. */
 .nav-file:has(> .nav-file-title[data-path="AGENTS.md"]),
-.nav-file:has(> .nav-file-title[data-path="CLAUDE.md"]) {
+.nav-file:has(> .nav-file-title[data-path="CLAUDE.md"]),
+/* Nội dung đã xử lý: đọc qua link ở trang Home Page */
+.nav-folder:has(> .nav-folder-title[data-path="kb"]) {
+  display: none;
+}
+
+/* Tên tài liệu nguồn, trong khung chat và trong bài wiki: nhạt để người đọc chú ý vào nội dung, rê chuột vào mới rõ là link */
+.markdown-rendered a.internal-link:is([data-href^="source-docs/"], [data-href^="docs/"], [data-href*="raw/articles/"], [data-href*="raw/data/"]),
+.askdocs-no-link {
+  color: var(--text-faint);
+  font-size: var(--font-smallest);
+  font-weight: var(--font-normal);
+  text-decoration: none;
+}
+.markdown-rendered a.internal-link:is([data-href^="source-docs/"], [data-href^="docs/"], [data-href*="raw/articles/"], [data-href*="raw/data/"]):hover {
+  color: var(--link-color-hover);
+  text-decoration: underline;
+}
+
+/* Ẩn các dòng AI đọc, tìm, chạy lệnh. Dòng sửa và xoá file vẫn hiện; hộp xin quyền là phần riêng nên không bị ẩn.
+ * Khung chat không ghi loại việc vào DOM, chỉ nhận ra được qua icon. Lệnh “Hiện/ẩn các bước AI làm” bật class askdocs-show-steps. */
+body:not(.askdocs-show-steps) .agent-client-message-tool-call:has(.agent-client-message-tool-call-icon:empty, .agent-client-message-tool-call-icon > svg:is(.lucide-book-open, .lucide-search,
+  .lucide-square-terminal, .lucide-terminal-square, .lucide-message-circle-more, .lucide-globe, .lucide-arrow-left-right, .lucide-hammer)) {
+  display: none;
+}
+/* Mỗi bước là một tin nhắn riêng: không còn gì khác bên trong thì thu cả tin lại. Không dùng display: none hay chiều cao 0,
+ * vì khung chat coi 0 là chưa đo được và chừa chỗ như khi dòng còn hiện, đẩy dòng chờ xuống dần. */
+body:not(.askdocs-show-steps) .agent-client-message-assistant:not(:has(> div > :not(.agent-client-message-tool-call))):has(.agent-client-message-tool-call-icon:empty,
+  .agent-client-message-tool-call-icon > svg:is(.lucide-book-open, .lucide-search,
+  .lucide-square-terminal, .lucide-terminal-square, .lucide-message-circle-more, .lucide-globe, .lucide-arrow-left-right, .lucide-hammer)) {
+  height: 0.05px;
+  margin: 0;
+  overflow: hidden;
+}
+
+/* Lúc chờ: vòng xoay nhỏ và một dòng chữ. Đang viết câu trả lời thì chỉ còn vòng xoay; đang chờ cho phép thì giữ chữ của khung chat. */
+.agent-client-loading-indicator > .agent-client-loading-dots {
+  display: none;
+}
+.agent-client-loading-indicator::before {
+  content: "";
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--background-modifier-border);
+  border-top-color: var(--text-muted);
+  border-radius: 50%;
+  animation: askdocs-spin 0.9s linear infinite;
+}
+.agent-client-loading-indicator:not(:has(> .agent-client-loading-status))::after {
+  content: "Đang đọc tài liệu...";
+  margin-left: 8px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.agent-client-chat-view-messages:has(.agent-client-virtual-item:last-child .agent-client-message-assistant > div:nth-last-child(2) > .agent-client-markdown-text-renderer)
+  > .agent-client-loading-indicator:not(:has(> .agent-client-loading-status))::after {
+  content: none;
+}
+@keyframes askdocs-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Hộp xin quyền: câu tiếng Việt nói AI muốn làm gì ở trên cùng, nội dung gốc ở dưới. main.js ghi câu đó vào thuộc tính. */
+.agent-client-permission-dialog[data-askdocs-note]::before {
+  content: attr(data-askdocs-note);
+  flex-shrink: 0;
+  margin-bottom: 6px;
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+  line-height: var(--line-height-tight);
+}
+.agent-client-permission-dialog[data-askdocs-note] .agent-client-permission-dialog-header {
+  color: var(--text-muted);
+  font-weight: var(--font-normal);
+}
+.agent-client-permission-option-label {
+  white-space: normal;
+}
+
+/* Lỗi: tiêu đề và việc cần làm bằng tiếng Việt, lỗi gốc để nhạt ở dưới cho người hỗ trợ */
+.agent-client-error-overlay[data-askdocs-help] {
+  display: flex;
+  flex-direction: column;
+}
+.agent-client-error-overlay[data-askdocs-help]::after {
+  content: attr(data-askdocs-help);
+  order: 1;
+  font-size: var(--font-ui-small);
+  line-height: 1.4;
+}
+.agent-client-error-overlay[data-askdocs-help] > .agent-client-error-overlay-suggestion {
+  display: none;
+}
+.agent-client-error-overlay[data-askdocs-help] > .agent-client-error-overlay-message {
+  order: 2;
+  margin-top: 8px !important;
+  max-height: 6em;
+  overflow-y: auto;
+  color: var(--text-faint);
+  font-size: var(--font-smallest);
+}
+.agent-client-error-overlay[data-askdocs-help] > .agent-client-error-overlay-message::before {
+  content: "Chi tiết: ";
+}
+.agent-client-error-overlay[data-askdocs-help] > .agent-client-error-overlay-link {
+  order: 3;
+}
+
+/* Phần trăm ngữ cảnh đã dùng và ô chế độ quyền: người dùng không cần, chọn nhầm chế độ thì AI hỏi liên tục, không nạp được hoặc bỏ hết phần kiểm tra */
+body:not(.askdocs-show-steps) :is(.agent-client-usage-indicator, .agent-client-config-selector-mode) {
   display: none;
 }
 

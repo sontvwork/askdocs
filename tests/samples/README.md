@@ -12,13 +12,13 @@ uv run tests/samples/make_samples.py <thư-mục-ra>
 
 Chạy lại cho ra đúng nội dung cũ. Script chỉ ghi đè các file mẫu, không xoá file khác, nên hãy dùng một thư mục ra riêng.
 
-- `docs/`: bộ chính, chép vào `docs/` của kho một.
+- `source-docs/`: bộ chính, chép vào `source-docs/` của kho một.
 - `update/`: bản mới của đúng một file, chép đè ở bước 6.
-- `kho-hai/docs/`: tài liệu cho kho thứ hai ở bước 7.
+- `kho-hai/source-docs/`: tài liệu cho kho thứ hai ở bước 7.
 
 Câu hỏi và đáp án nằm trong [questions.md](questions.md).
 
-## Từng file trong `docs/`
+## Từng file trong `source-docs/`
 
 | File | Dùng để thử | Báo cáo nạp phải nêu |
 | --- | --- | --- |

@@ -9,21 +9,22 @@
     uv run kb.py ingest <workspace>
     uv run kb.py check <workspace>
 
-Workspace có docs/ (tài liệu gốc), notes/ (ghi chú tay) và kb/ (kho, có kb/config.md).
-ingest đọc docs/, ghi kb/, không đọc hay ghi gì ngoài workspace.
+Workspace có source-docs/ (tài liệu gốc), notes/ (ghi chú tay) và kb/ (kho, có kb/config.md).
+Workspace tạo bằng bản 0.3.1 trở về trước dùng docs/ thay cho source-docs/ và vẫn chạy bình thường.
+ingest đọc source-docs/, ghi kb/, không đọc hay ghi gì ngoài workspace.
 check chạy sau khi biên soạn: gộp link bị ghi hai lần, dựng lại index của kb/wiki/, chạy lint, đối chiếu nguồn của từng bài.
 
-update thay quy tắc, plugin và cấu hình của workspace bằng bản trong template; docs/, kb/, notes/ giữ nguyên.
+update thay quy tắc, plugin và cấu hình của workspace bằng bản trong template; source-docs/, kb/, notes/ giữ nguyên.
 
 Phần này không gọi AI: chỉ chuyển tài liệu sang Markdown và ghi vào kb/raw/.
 
 Báo cáo JSON của ingest:
 - `added`, `changed[].old`, `changed[].new`: file raw, đường dẫn tính từ kb/ (vd raw/articles/2026-01-31-spec.md)
-- `file` trong `changed`, `failed`, `warnings`: tài liệu gốc, đường dẫn tính từ workspace (vd docs/spec.docx)
+- `file` trong `changed`, `failed`, `warnings`: tài liệu gốc, đường dẫn tính từ workspace (vd source-docs/spec.docx)
 - `failed[].reason`: lý do cho người dùng đọc; `failed[].detail`: chi tiết kỹ thuật, rỗng nếu không có
 - `unsupported`: số file theo từng đuôi lạ; `unsupported_files`: đường dẫn của chúng, tính từ workspace
 - `skipped_dirs`: thư mục có tài liệu nhưng bị bỏ qua vì tên (vendor, build...), tính từ workspace
-- `missing`: tài liệu đã nạp nhưng không còn trong docs/; `raw` là bản mới nhất. Chỉ báo, không xoá gì
+- `missing`: tài liệu đã nạp nhưng không còn trong source-docs/; `raw` là bản mới nhất. Chỉ báo, không xoá gì
 - `unchanged`: số file không đổi; `chars`: số ký tự vừa nạp
 
 Báo cáo JSON của check (mọi đường dẫn tính từ kb/, mã thoát 0 khi kiểm được):
@@ -57,6 +58,7 @@ from xml.etree import ElementTree
 
 TODAY = dt.date.today().isoformat()
 TEXT = {".md", ".txt"}
+DOCS, OLD_DOCS = "source-docs", "docs"  # thư mục tài liệu gốc; tên cũ, bản 0.3.1 trở về trước
 DATA = {".csv", ".json", ".yml", ".yaml", ".sql"}
 OFFICE = {".docx", ".pptx", ".xlsx", ".xls", ".pdf", ".html", ".htm"}
 SKIP_DIRS = {"node_modules", "vendor", "__pycache__", "venv", "dist", "build"}
@@ -87,6 +89,13 @@ def nfc(s: str) -> str:
 
 def is_workspace(d: Path) -> bool:
     return (d / "kb" / "config.md").is_file()
+
+
+def docs_of(ws: Path) -> str:
+    """Tên thư mục tài liệu gốc mà workspace đang dùng."""
+    if has_files(ws / DOCS) or not (ws / OLD_DOCS).is_dir():
+        return DOCS
+    return OLD_DOCS if has_files(ws / OLD_DOCS) or not (ws / DOCS).is_dir() else DOCS
 
 
 def companion(env: str, name: str, in_repo: str = "") -> Path | None:
@@ -347,6 +356,30 @@ def write_index(d: Path, title: str, desc: str, extra: str = "", children: list[
     write(d / "_index.md", body)
 
 
+SHELVES = {"topics": "🧭 Luồng, màn hình, tính năng", "concepts": "📘 Khái niệm, quy tắc",
+           "references": "🗂️ Bảng tra cứu", "theses": "💡 Nhận định"}
+
+
+def write_catalog(kb: Path):
+    """Trang “Danh mục các bài” cho người đọc. Dòng cuối là các link mà lint bắt buộc phải có."""
+    shelves, total = "", 0
+    for c, name in SHELVES.items():
+        files = sorted((f for f in (kb / "wiki" / c).glob("*.md") if f.name != "_index.md"),
+                       key=lambda f: (f.name != "overview.md", f.name))
+        total += len(files)
+        rows = []
+        for f in files:
+            m = front(f)
+            title = re.sub(r"([\\\[\]])", r"\\\1", " ".join(str(m.get("title") or f.stem).split()))
+            about = " ".join(str(m.get("summary") or "").split()).replace("](", "] (")
+            rows.append(f"- [{title}](<{c}/{f.name}>)" + (f": {about}" if about else "") + "\n")
+        if rows:
+            shelves += f"## {name}\n\n{''.join(rows)}\n"
+    intro = f"{total} bài do AI viết từ tài liệu của bạn. Cập nhật: {TODAY}" if total else "Chưa có bài nào. Hãy nạp tài liệu trước."
+    write(kb / "wiki/_index.md", f"# Danh mục các bài\n\n> {intro}\n\n{shelves}---\n\n*Mục lục dành cho AI: "
+          + ", ".join(f"[{c}]({c}/_index.md)" for c in CATEGORIES) + "*\n")
+
+
 RAW_TYPES = ("articles", "papers", "repos", "notes", "data")
 CATEGORIES = ("concepts", "topics", "references", "theses")
 
@@ -361,7 +394,7 @@ def ensure_layout(kb: Path):
         if not (kb / "wiki" / c / "_index.md").exists():
             write_index(kb / "wiki" / c, c.capitalize(), f"Bài viết dạng {c}")
     if not (kb / "wiki/_index.md").exists():
-        write_index(kb / "wiki", "Wiki", "Bài viết do AI tổng hợp", children=list(CATEGORIES))
+        write_catalog(kb)
     if not (kb / "output/_index.md").exists():
         write_index(kb / "output", "Output", "Sản phẩm sinh ra từ kho")
 
@@ -369,7 +402,7 @@ def ensure_layout(kb: Path):
 def refresh_wiki(kb: Path):
     for c in CATEGORIES:
         write_index(kb / "wiki" / c, c.capitalize(), f"Bài viết dạng {c}")
-    write_index(kb / "wiki", "Wiki", "Bài viết do AI tổng hợp", children=list(CATEGORIES))
+    write_catalog(kb)
 
 
 def article_files(kb: Path) -> list[Path]:
@@ -435,7 +468,7 @@ def init(target: Path, about: str) -> dict:
     title = nfc(target.name)
     about = " ".join(about.split()) or f"Kho tri thức {title}"
     kb = target / "kb"
-    for d in (target / "docs", target / "notes", kb):
+    for d in (target / DOCS, target / "notes", kb):
         d.mkdir(parents=True, exist_ok=True)
     write(kb / "config.md",
           f"---\ntitle: {q(title)}\ndescription: {q(about)}\ncreated: {TODAY}\nfreshness_threshold: 70\n---\n\n"
@@ -468,6 +501,7 @@ def init(target: Path, about: str) -> dict:
 
 PLUGIN_DATA = ".obsidian/plugins/agent-client/data.json"
 PLUGIN_LIST = ".obsidian/community-plugins.json"
+RENAMED = {"Tổng quan.md": "Home Page.md"}  # file AskDocs đã đổi tên: tên cũ, từ bản 0.3.1 trở về trước → tên mới
 # Giao diện Obsidian là của người dùng: chỉ tạo khi thiếu
 USER_FILES = {".obsidian/app.json", ".obsidian/appearance.json", ".obsidian/workspace.json"}
 
@@ -497,16 +531,27 @@ def cmd_update(folder: str) -> dict:
     src = companion("KB_TEMPLATE", "template", "template")
     files = {nfc(f.relative_to(src).as_posix()): f for f in sorted(src.rglob("*"))
              if f.is_file() and f.name not in JUNK | {".gitkeep"}} if src else {}
-    files = {rel: f for rel, f in files.items() if rel.split("/")[0] not in ("docs", "kb", "notes")}
+    files = {rel: f for rel, f in files.items() if rel.split("/")[0] not in (DOCS, OLD_DOCS, "kb", "notes")}
     if not files:
         die("không thấy template cạnh kb.py")
     for rel in (*files, ".askdocs/files.json"):
         if not inside(ws, ws / rel):
             die(f"liên kết trỏ ra ngoài workspace, không ghi: {ws / rel}")
+    docs = docs_of(ws)
+    # Quy tắc và trang Home Page phải gọi đúng tên thư mục mà workspace này đang có
+    ours = {rel: f.read_bytes().replace(DOCS.encode(), docs.encode()) if "/" not in rel and rel.endswith(".md") else f.read_bytes()
+            for rel, f in files.items()}
     try:
         known = read_dict(ws / ".askdocs/files.json")
     except (OSError, ValueError):  # workspace tạo trước khi có lệnh update
         known = {}
+    for old, new in RENAMED.items():
+        was, now = ws / old, ws / new
+        # Chỉ đổi một lần: đã ghi nhận tên mới thì file mang tên cũ là do người dùng tự tạo
+        if new in ours and new not in known and was.is_file() and not was.is_symlink() and not now.exists():
+            os.replace(was, now)
+            if old in known:
+                known[new] = known[old]
 
     updated, backed_up, warnings = [], [], []
     backup = f".askdocs/backup/{dt.datetime.now():%Y%m%d-%H%M%S}"
@@ -515,8 +560,8 @@ def cmd_update(folder: str) -> dict:
         replace(ws / backup / rel, (ws / rel).read_bytes())
         backed_up.append(rel)
 
-    for rel, f in files.items():
-        dst, new = ws / rel, f.read_bytes()
+    for rel, new in ours.items():
+        dst = ws / rel
         old = dst.read_bytes() if dst.is_file() else None
         if old is not None and rel in USER_FILES:
             continue
@@ -536,7 +581,7 @@ def cmd_update(folder: str) -> dict:
             replace(dst, new)
             updated.append(rel)
     agents = apply_agents(ws, warnings)
-    remember(ws, {rel: digest(f) for rel, f in files.items()})
+    remember(ws, {rel: hashlib.sha256(data).hexdigest() for rel, data in ours.items()})
     return {"workspace": str(ws), "updated": updated, "backup": backup if backed_up else "", "backed_up": backed_up,
             "agents": agents, "warnings": warnings}
 
@@ -553,12 +598,12 @@ def has_files(d: Path) -> bool:
     return False
 
 
-def find_files(ws: Path, skipped: list[str]):
-    """Trả về từng file trong docs/: (file, đường dẫn tính từ docs/, lý do không được đọc hoặc None).
+def find_files(ws: Path, folder: str, skipped: list[str]):
+    """Trả về từng file trong thư mục tài liệu gốc `folder`: (file, đường dẫn tính từ đó, lý do không được đọc hoặc None).
 
     Thư mục bị bỏ qua vì tên mà có file bên trong thì ghi vào `skipped`.
     """
-    docs, errors = ws / "docs", []
+    docs, errors = ws / folder, []
 
     def rel(p) -> str:
         return nfc(Path(p).relative_to(docs).as_posix())
@@ -575,7 +620,7 @@ def find_files(ws: Path, skipped: list[str]):
                 yield d, rel(d), "liên kết tới thư mục khác, không đi theo"
             elif n in SKIP_DIRS:
                 if has_files(d):
-                    skipped.append(f"docs/{rel(d)}")
+                    skipped.append(f"{folder}/{rel(d)}")
             else:
                 keep.append(n)
         dirs[:] = keep
@@ -598,32 +643,39 @@ def version_of(raw: str, slug: str) -> tuple[str, int]:
     return stem[:10], int(m.group(1)) if m else 1
 
 
+def label(source: str) -> str:
+    """Đổi nhãn nguồn về tên thư mục mới, để đổi tên docs thành source-docs không làm mọi tài liệu thành mới."""
+    old = f"doc:{OLD_DOCS}/"
+    return f"doc:{DOCS}/{source[len(old):]}" if source.startswith(old) else source
+
+
 def raw_versions(kb: Path) -> dict[str, list[tuple[str, str]]]:
-    """Các bản raw của từng nguồn, cũ trước mới sau: {source: [(đường dẫn tính từ kb/, sha)]}."""
+    """Các bản raw của từng nguồn, cũ trước mới sau: {label(source): [(đường dẫn tính từ kb/, sha)]}."""
     known: dict[str, list] = {}
     for f in sorted((kb / "raw").rglob("*.md")):
         m = front(f)
         if m.get("sha"):
-            known.setdefault(str(m.get("source") or ""), []).append((f.relative_to(kb).as_posix(), m["sha"]))
+            known.setdefault(label(str(m.get("source") or "")), []).append((f.relative_to(kb).as_posix(), m["sha"]))
     for source, raws in known.items():
-        slug = slug_of(source.removeprefix("doc:docs/"))
+        slug = slug_of(source.removeprefix(f"doc:{DOCS}/"))
         raws.sort(key=lambda v: version_of(v[0], slug))
     return known
 
 
-def find_missing(ws: Path, known: dict, seen: set[str], blocked: list[str]) -> list[dict]:
+def find_missing(ws: Path, folder: str, known: dict, seen: set[str], blocked: list[str]) -> list[dict]:
     out = []
     for source, raws in sorted(known.items()):
-        name = source.removeprefix("doc:")
-        if not name.startswith("docs/") or name in seen or any(name.startswith(b + "/") for b in blocked):
+        rel = source.removeprefix(f"doc:{DOCS}/")
+        name = f"{folder}/{rel}"
+        if rel == source or name in seen or any(name.startswith(b + "/") for b in blocked):
             continue
-        if SKIP_DIRS & set(name.split("/")) and os.path.lexists(ws / name):
+        if SKIP_DIRS & set(rel.split("/")) and os.path.lexists(ws / name):
             continue  # vẫn còn đó, chỉ là nằm trong thư mục bị bỏ qua
         out.append({"file": name, "raw": raws[-1][0]})
     return out
 
 
-def ingest(ws: Path) -> dict:
+def ingest(ws: Path, folder: str) -> dict:
     logging.disable(logging.WARNING)
     from markitdown import MarkItDown
     engine, kb = MarkItDown(enable_plugins=False), ws / "kb"
@@ -633,8 +685,8 @@ def ingest(ws: Path) -> dict:
     rep = {"added": [], "changed": [], "unchanged": 0, "failed": [], "warnings": [], "unsupported": Counter(),
            "unsupported_files": [], "skipped_dirs": [], "missing": [], "chars": 0}
     logs = []
-    for f, rel, blocked in find_files(ws, rep["skipped_dirs"]):
-        ext, name = f.suffix.lower(), f"docs/{rel}"
+    for f, rel, blocked in find_files(ws, folder, rep["skipped_dirs"]):
+        ext, name = f.suffix.lower(), f"{folder}/{rel}"
         seen.add(name)
         if blocked:
             denied.append(name)
@@ -647,7 +699,7 @@ def ingest(ws: Path) -> dict:
         # Tiền tố doc: để llm-wiki hiểu đây là nhãn tài liệu ngoài kho, không phải đường dẫn trong kho
         source, slug = f"doc:{name}", slug_of(rel)
         # Chỉ so với bản mới nhất: file quay về nội dung cũ vẫn là thay đổi so với wiki hiện tại
-        old, old_sha = known.get(source, [(None, None)])[-1]
+        old, old_sha = known.get(label(source), [(None, None)])[-1]
         data = None
         try:
             data = f.read_bytes()
@@ -686,7 +738,7 @@ def ingest(ws: Path) -> dict:
             rep["warnings"].append({"file": name, "note": f"rất dài ({len(body):,} ký tự)"})
         rep["chars"] += len(body)
         logs.append(f"## [{TODAY}] ingest | {title} ({new})\n")
-    rep["missing"] = find_missing(ws, known, seen, denied)
+    rep["missing"] = find_missing(ws, folder, known, seen, denied)
     with (kb / "log.md").open("a", encoding="utf-8", newline="\n") as fh:
         fh.writelines(logs)
     return rep
@@ -740,12 +792,15 @@ def names_of(ws: Path) -> tuple[str, str]:
 
 
 def cmd_ingest(folder: str) -> dict:
-    ws = open_workspace(folder, "docs")
-    if not (ws / "docs").is_dir():
-        die(f"không thấy thư mục docs/ trong {ws}")
+    ws = open_workspace(folder, DOCS, OLD_DOCS)
+    docs = docs_of(ws)
+    if has_files(ws / DOCS) and has_files(ws / OLD_DOCS):
+        die(f"kho có tài liệu ở cả hai thư mục {OLD_DOCS} và {DOCS}. Hãy chuyển hết vào {DOCS} rồi nạp lại")
+    if not (ws / docs).is_dir():
+        die(f"không thấy thư mục {docs} trong {ws}")
     clear_junk(ws / "kb")
     ensure_layout(ws / "kb")
-    rep = ingest(ws)
+    rep = ingest(ws, docs)
     refresh_indexes(ws / "kb", *names_of(ws))
     return {"workspace": str(ws), **rep}
 
@@ -826,7 +881,7 @@ def main(argv: list[str] | None = None):
     p.add_argument("--about", default="", help="mô tả phạm vi của kho")
     p = sub.add_parser("update", help="đưa quy tắc, plugin và cấu hình mới vào workspace đã có")
     p.add_argument("workspace")
-    p = sub.add_parser("ingest", help="nạp tài liệu mới hoặc đã đổi trong docs/")
+    p = sub.add_parser("ingest", help="nạp tài liệu mới hoặc đã đổi trong source-docs/")
     p.add_argument("workspace")
     p = sub.add_parser("check", help="dựng lại index và kiểm tra kho sau khi biên soạn")
     p.add_argument("workspace")

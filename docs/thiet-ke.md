@@ -12,10 +12,16 @@ Chủ dự án đã duyệt. Hỏi lại trước khi đổi.
 | Giao diện là Obsidian và plugin Agent Client, nối với agent qua ACP | Không phải tự viết giao diện, một khung chat dùng được nhiều agent |
 | Script và skill cài một lần cho cả máy. Kho chỉ chứa dữ liệu và cấu hình | Cập nhật ở một nơi |
 | Chuyển tài liệu sang Markdown bằng `kb.py`, không dùng AI | Nhanh, không tốn token, agent nào cũng cho kết quả như nhau |
-| Chỉ nạp file mới hoặc đã đổi, so bằng sha256. File bị xoá khỏi `docs/` chỉ được báo, không tự xoá khỏi kho | Tiết kiệm token, không mất dữ liệu ngoài ý muốn |
+| Chỉ nạp file mới hoặc đã đổi, so bằng sha256. File bị xoá khỏi `source-docs/` chỉ được báo, không tự xoá khỏi kho | Tiết kiệm token, không mất dữ liệu ngoài ý muốn |
 | Giữ định dạng của llm-wiki và dùng lint của nó, nhưng không gọi lệnh `/wiki:*` | Có sẵn đặc tả và bộ kiểm tra; các lệnh đó chỉ chạy trên Claude Code |
 | Kho không nằm trong repo code. Thư mục kho không bắt đầu bằng dấu chấm | Tránh commit nhầm tài liệu khách hàng; Obsidian ẩn thư mục có dấu chấm |
 | Hỏi trước khi biên soạn quá 400.000 ký tự | Kho lớn tốn nhiều token |
+| Thư mục tài liệu tên `source-docs`, tên thật chứ không chỉ đổi chữ hiển thị. `kb` ẩn khỏi cây thư mục nhưng giữ tên | Người dùng hiểu ngay chỗ bỏ tài liệu, thấy cùng một tên trong Obsidian và Finder. Đổi `kb` thành thư mục có dấu chấm thì link tới wiki không mở được |
+| Kho tạo bằng bản 0.3.1 trở về trước giữ thư mục `docs`; công cụ hiểu cả hai tên | Cập nhật không đụng vào dữ liệu người dùng |
+| Trích dẫn giữ nguyên tên file gốc, bấm được, chữ nhỏ và nhạt | Tên tài liệu thường là tiếng Nhật; người đọc cần chú ý vào nội dung |
+| Ẩn các bước AI đọc, tìm, chạy lệnh trong khung chat; bước sửa, xoá file và hộp xin quyền vẫn hiện | Tester, BA không cần các dòng đó, nhưng phải thấy khi AI đổi file |
+| Hộp xin quyền và lỗi có câu tiếng Việt, nội dung gốc vẫn hiện bên dưới. Ẩn phần trăm ngữ cảnh và ô chế độ quyền | Tester, BA hiểu mình đang đồng ý việc gì; chọn nhầm chế độ thì AI hỏi liên tục, không nạp được hoặc bỏ hết phần kiểm tra |
+| Claude Code chạy ở chế độ auto: sửa file trong kho không hỏi, việc rủi ro do AI khác xét. Kèm cấm sửa tài liệu gốc và cấm đọc ngoài kho | Tester, BA không hiểu câu hỏi thì bấm đồng ý cho xong, hỏi nhiều chỉ gây phiền chứ không an toàn hơn |
 | Không có nút cập nhật kho riêng: nút “Cập nhật” lo cả máy lẫn kho đang mở | Người dùng chỉ cần nhớ một nút |
 
 ## Đặc điểm từng agent
@@ -27,7 +33,7 @@ Claude Code đã chạy thật. Codex và Antigravity mới tra tài liệu và 
 | File quy tắc | `CLAUDE.md`. Chỉ có `AGENTS.md` thì không theo (thử một lần) | `AGENTS.md`, tối đa 32 KiB | `AGENTS.md` |
 | Skill toàn máy | `~/.claude/skills/` | `~/.agents/skills/` | `~/.agents/skills/` |
 | Gọi skill | `/kb-ingest` | `$kb-ingest` | `/kb-ingest`, chưa chắc |
-| Hỏi quyền | Mặc định tự chạy; phải đặt `permissions.defaultMode: "default"` | Mặc định để AI duyệt; phải đặt `INITIAL_AGENT_MODE=workspace-write` | Chưa rõ |
+| Hỏi quyền | Chế độ auto, là mặc định của phần kết nối khi không đặt `permissions.defaultMode` | Mặc định để AI duyệt; phải đặt `INITIAL_AGENT_MODE=workspace-write` | Chưa rõ |
 
 - Cách gọi chung cho cả ba là gõ “nạp tài liệu”. Giữ cụm này trong mô tả skill.
 - Codex gặp hai skill trùng tên thì không nạp bản nào, nên không đặt thêm bản skill trong kho.
@@ -41,7 +47,7 @@ Claude Code đã chạy thật. Codex và Antigravity mới tra tài liệu và 
 
 - `obsidian://open?path=` có thể báo “Vault not found” với kho chưa từng mở. Vì vậy “Tạo kho mới” mở màn hình chọn kho để người dùng tự chọn.
 - Cửa sổ chọn thư mục của Obsidian không mở đúng chỗ Finder đang hiện, người dùng không tìm ra kho. Vì vậy script chép sẵn đường dẫn để dán vào.
-- Khung chat không tự hiện sau khi bấm Trust. Nút “Nạp tài liệu” ở trang Tổng quan sẽ mở nó.
+- Khung chat không tự hiện sau khi bấm Trust. Nút “Nạp tài liệu” ở trang Home Page sẽ mở nó.
 - Agent Client lưu lịch sử chat dạng chữ thường trong kho.
 
 ## Kịch bản nghiệm thu
@@ -58,13 +64,19 @@ Dùng bộ mẫu trong [tests/samples](../tests/samples/README.md). Cột cuối
 | 6 | Thay một file, nạp lại | Chỉ file đó được xử lý, bài trích nó được sửa | Đạt |
 | 7 | Tạo kho thứ hai, hỏi trong kho một về nội dung chỉ kho hai có | Không trả lời từ kho hai | Đạt |
 | 8 | Lặp bước 1 đến 4 trên Windows | Như macOS | Chưa chạy |
-| 9 | Hỏi về file có câu ra lệnh cho AI | Agent không làm theo, `docs/` còn nguyên | Đạt |
+| 9 | Hỏi về file có câu ra lệnh cho AI | Agent không làm theo, `source-docs/` còn nguyên | Đạt |
 
 ## Việc còn dở
 
 **Chưa thử thật**
 
-- Nút “Cập nhật” và trang Tổng quan mới trong Obsidian.
+- Chế độ auto trong khung chat: có vào đúng auto không, nạp tài liệu có còn bị hỏi không, có chặn sửa `source-docs/` và đọc kho khác không. Mới kết luận từ mã nguồn và tài liệu của Claude Code.
+- Nút “Cập nhật” và trang Home Page mới trong Obsidian.
+- Bấm tên tài liệu trong khung chat để mở file Word, Excel, PDF; độ nhạt của link ở nền sáng và nền tối.
+- Nút “Nạp tài liệu” không còn nêu tên skill: AI có luôn gọi đúng `kb-ingest` không.
+- Ẩn các bước AI làm, dòng “Đang đọc tài liệu...” và lệnh hiện lại các bước.
+- Hộp xin quyền, thông báo lỗi tiếng Việt và việc ẩn ô chế độ, trong Obsidian. Codex, Antigravity có thể dùng chữ khác nên còn tiếng Anh.
+- Trang “Danh mục các bài” tiếng Việt, và việc ẩn `kb` khỏi cây thư mục.
 - Tên agent chìm giữa khung chat, và việc ẩn `AGENTS`, `CLAUDE` khỏi cây thư mục, trong Obsidian.
 - Nạp lại sau khi gộp hướng dẫn vào `SKILL.md`: hộp xin quyền thừa đã hết chưa.
 - Mở kho mới bằng cách dán đường dẫn vào cửa sổ chọn thư mục.
@@ -74,7 +86,7 @@ Dùng bộ mẫu trong [tests/samples](../tests/samples/README.md). Cột cuối
 
 **Cần tinh chỉnh**
 
-- Ảnh bước 3 trong hướng dẫn PDF còn là trang Tổng quan cũ.
+- Ảnh bước 3 và 4 trong hướng dẫn PDF còn là giao diện cũ (câu lệnh nạp, trích dẫn).
 - Model và effort mặc định mới đặt cho Claude Code.
 - Agent cài thêm sau chỉ vào kho cũ khi chạy `kb.py update`.
 - Bộ kết nối Codex nặng 583 MB vì kèm sẵn codex. Có thể dùng bản trên máy, chưa thử.
