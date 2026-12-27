@@ -322,12 +322,15 @@ PLUGIN = ".obsidian/plugins/agent-client/data.json"
 REAL = Path(__file__).parent.parent / "template"
 
 
-def test_plugin_is_the_release_plus_one_patch():
-    """main.js là bản 0.13.3 nguyên gốc, chỉ thêm đoạn tắt thông báo cập nhật agent (README, mục Plugin Agent Client)."""
+def test_plugin_is_the_release_plus_our_patches():
+    """main.js là bản 0.13.3 nguyên gốc, chỉ thêm hai đoạn vá ghi trong NOTICE (docs/bao-tri.md, mục Plugin Agent Client)."""
     js = (REAL / ".obsidian/plugins/agent-client/main.js").read_bytes()
     patch = "return null;/* AskDocs: tat thong bao cap nhat agent, xem NOTICE */".encode()
     assert js.count(b"async function T0(e){" + patch) == 1 == js.count(patch)
-    assert hashlib.sha256(js.replace(patch, b"")).hexdigest() == \
+    name = b'"agent-client-chat-empty-state"+(!r&&n?" askdocs-agent-name":""),"data-agent":i,children:r?"Restoring session...":n?i.replace(/ CLI$/,""):'
+    original = b'"agent-client-chat-empty-state",children:r?"Restoring session...":n?`Start a conversation with ${i}...`:'
+    assert js.count(name) == 1
+    assert hashlib.sha256(js.replace(patch, b"").replace(name, original)).hexdigest() == \
         "54f7bf9ce7748590b8288b94ed165982c1e0e37a3657bfe2400218d442f0b4db"
 
 
@@ -972,7 +975,7 @@ def test_check_clean(run, ws):
     put(ws, "仕様.md", "x")
     put(ws, "b.csv", "a,b\n")
     raws = run("ingest", ws)["added"]
-    article(ws, "topics/overview", raws[1:], "Xem [[dang-nhap|Đăng nhập]] ([Đăng nhập](../concepts/dang-nhap.md)).")
+    article(ws, "topics/overview", raws[1:], "Xem [Đăng nhập](../concepts/dang-nhap.md).")
     article(ws, "concepts/dang-nhap", raws[:1])
     assert lint(ws)["counts"]["warning"] == 2  # index chưa có hai bài mới
     out = run("check", ws)
@@ -986,6 +989,19 @@ def test_check_clean(run, ws):
     assert run("check", ws) == out and snapshot(ws) == before
     run("ingest", ws)
     assert "Last compiled: 2026-01-31" in (ws / "kb/_index.md").read_text("utf-8")
+
+
+def test_check_merges_double_links(run, ws):
+    put(ws, "a.md", "x")
+    raws = run("ingest", ws)["added"]
+    article(ws, "concepts/dang-nhap", raws)
+    keep = "[[dang-nhap]], [[dang-nhap|A]] ([B](../concepts/khac-dang-nhap.md))"
+    f = article(ws, "topics/overview", raws, "- [[dang-nhap|Đăng nhập]] ([Đăng nhập](../concepts/dang-nhap.md))\n"
+                "- [[dang-nhap#Lỗi|Lỗi]] ([Lỗi](../concepts/dang-nhap.md#Lỗi)): x\n- " + keep)
+    article(ws, "concepts/khac-dang-nhap", raws)
+    assert run("check", ws)["ok"]
+    assert f.read_text("utf-8").endswith("- [Đăng nhập](../concepts/dang-nhap.md)\n"
+                                         "- [Lỗi](../concepts/dang-nhap.md#Lỗi): x\n- " + keep + "\n")
 
 
 def test_check_without_articles(run, ws):

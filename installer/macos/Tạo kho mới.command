@@ -49,7 +49,7 @@ name_problem() {
 }
 
 main() {
-  local uv name problem prompt dest warn i=0 extra="" opened="Obsidian đang mở màn hình chọn kho."
+  local uv name problem prompt dest warn pick i=0 extra="" opened="Obsidian đang mở màn hình chọn kho."
   local first="Đặt tên cho kho, ví dụ: Dự án A
 
 Kho được tạo trong thư mục KhoTriThuc ở thư mục nhà của bạn. Mỗi dự án nên có một kho riêng."
@@ -92,17 +92,25 @@ Lưu ý: $warn"
   done
 
   open -R "$dest"
+  # Cửa sổ chọn thư mục của Obsidian không biết Finder đang ở đâu, nên chép sẵn đường dẫn để người dùng dán vào
+  if printf '%s' "$dest" | pbcopy 2>/dev/null; then
+    pick="bấm Cmd+Shift+G, rồi Cmd+V, rồi Enter. Đường dẫn kho đã được chép sẵn.
+    Cách khác: kéo thư mục “${name}” từ Finder thả vào cửa sổ đó."
+  else
+    pick="kéo thư mục “${name}” từ Finder thả vào cửa sổ đó."
+  fi
   # Kho chưa từng mở thì obsidian://open?path= có thể báo "Vault not found", nên mở màn hình chọn kho
   open "obsidian://choose-vault" 2>/dev/null ||
     opened="Không mở được Obsidian. Hãy cài Obsidian từ obsidian.md/download rồi mở lên."
   echo "Đã tạo kho: $dest"
   message "Đã tạo kho “${name}”.
 
-$opened Bạn làm tiếp ba bước:
+$opened Bạn làm tiếp bốn bước:
 
-1. Chọn “Open folder as vault” (bấm Open).
-2. Chọn thư mục “${name}” trong KhoTriThuc. Finder đang hiện sẵn thư mục này, bạn có thể kéo nó thả vào cửa sổ chọn.
-3. Khi Obsidian hỏi có tin tưởng kho này không, bấm “Trust”.
+1. Ở dòng “Open folder as vault”, bấm Open.
+2. Khi cửa sổ chọn thư mục hiện ra, $pick
+3. Bấm Open.
+4. Khi Obsidian hỏi có tin tưởng kho này không, bấm “Trust”.
 
 Bạn chỉ làm việc này một lần cho mỗi kho.$extra"
 }

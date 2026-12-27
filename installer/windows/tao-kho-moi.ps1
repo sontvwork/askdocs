@@ -91,13 +91,18 @@ try {
     foreach ($w in $report.warnings) { $extra += $Nl + $Nl + 'Lưu ý: ' + $w }
 
     Start-Process explorer.exe -ArgumentList ('/select,"' + $dest + '"')
+    # Cửa sổ chọn thư mục của Obsidian không tự tới kho mới, nên chép sẵn đường dẫn để người dùng dán vào
+    $copied = ''
+    try { Set-Clipboard -Value $dest; $copied = ' Đường dẫn kho đã được chép sẵn, bạn chỉ cần bấm Ctrl+V.' } catch { }
     # Kho chưa từng mở thì obsidian://open?path= có thể báo "Vault not found", nên mở màn hình chọn kho
     $opened = 'Obsidian đang mở màn hình chọn kho.'
     try { Start-Process 'obsidian://choose-vault' } catch { $opened = 'Không mở được Obsidian. Hãy cài Obsidian từ obsidian.md/download rồi mở lên.' }
-    Show-Message (('Đã tạo kho “{0}”.' -f $name) + $Nl + $Nl + $opened + ' Bạn làm tiếp ba bước:' + $Nl + $Nl +
-        '1. Chọn “Open folder as vault” (bấm Open).' + $Nl +
-        ('2. Chọn thư mục này: {0}' -f $dest) + $Nl +
-        '3. Khi Obsidian hỏi có tin tưởng kho này không, bấm “Trust”.' + $Nl + $Nl +
+    Show-Message (('Đã tạo kho “{0}”.' -f $name) + $Nl + $Nl + $opened + ' Bạn làm tiếp bốn bước:' + $Nl + $Nl +
+        '1. Ở dòng “Open folder as vault”, bấm Open.' + $Nl +
+        '2. Khi cửa sổ chọn thư mục hiện ra, dán đường dẫn kho vào ô “Folder” ở cuối cửa sổ.' + $copied + $Nl +
+        ('    Đường dẫn: {0}' -f $dest) + $Nl +
+        '3. Bấm “Select Folder”.' + $Nl +
+        '4. Khi Obsidian hỏi có tin tưởng kho này không, bấm “Trust”.' + $Nl + $Nl +
         'Bạn chỉ làm việc này một lần cho mỗi kho.' + $extra)
 } catch {
     Show-Message $_.Exception.Message

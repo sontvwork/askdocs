@@ -32,6 +32,21 @@ Test bộ cài dùng thư mục nhà giả nên không ghi vào máy thật. Th�
 
 Test tự động không kiểm được phần AI. Sau khi đổi skill, `template/AGENTS.md` hoặc phiên bản agent, chạy tay bước 3, 4, 6, 7, 9 của [kịch bản nghiệm thu](thiet-ke.md#kịch-bản-nghiệm-thu).
 
+## Thử bản đang sửa trong Obsidian
+
+```bash
+scripts/local.sh
+```
+
+Lần đầu, lệnh tạo kho `~/KhoTriThuc/AskDocs LOCAL` kèm tài liệu mẫu. Các lần sau, lệnh đưa code đang sửa vào kho đó; tải lại Obsidian là thấy. Không cần commit hay push. Máy phải cài sẵn bản public.
+
+- **Nhận biết:** tên kho, dải cam trên cửa sổ, và nhãn `🧪 LOCAL <phiên bản> · <commit> · đang sửa · <giờ chạy lệnh>` ở thanh dưới cùng.
+- **Tách khỏi bản public:** kho dùng `kb.py` của repo và skill `kb-ingest-local`. `~/.kb`, skill `kb-ingest` và các kho khác giữ nguyên. Nút “Cập nhật” bị tắt trong kho này.
+- **Người dùng cuối không thấy bản local:** mọi dấu hiệu trên do script thêm lúc chạy. Đừng đưa chúng vào `template/` hay `skills/`; `test_release_has_no_trace_of_the_local_build` kiểm điều này.
+- **Không thử được ở đây:** bộ cài, nút “Cập nhật”, Codex, Antigravity và Windows.
+
+Muốn làm lại từ đầu: xoá thư mục kho rồi chạy lại lệnh.
+
 ## Phát hành bản mới
 
 1. Tăng `KIT` trong `installer/versions.txt` và `version` trong `template/.obsidian/plugins/askdocs/manifest.json`. Hai số phải giống nhau.
@@ -71,13 +86,26 @@ Ai phát hành được trên repo này thì chạy được code trên máy m�
 1. Tải `main.js`, `manifest.json`, `styles.css` từ [trang phát hành](https://github.com/RAIT-09/obsidian-agent-client/releases), đối chiếu sha256 ghi ở đó.
 2. Chép đè vào `template/.obsidian/plugins/agent-client/`. Cập nhật `LICENSE` và `NOTICE` nếu có đổi.
    - Vá lại `main.js`: tìm “Agent Update Available”, thêm `return null;` vào đầu hàm chứa chuỗi đó. Không vá thì khung chat bảo người dùng chạy `npm install -g`, lệnh này không cập nhật bản riêng trong `~/.kb/acp`.
-   - Sửa tên hàm và sha256 trong `test_plugin_is_the_release_plus_one_patch`.
+   - Cũng trong `main.js`: tìm “Start a conversation with”, thay cả câu bằng tên agent, thêm class `askdocs-agent-name` và thuộc tính `data-agent`. Đoạn vá đầy đủ nằm trong test ở dòng dưới; phần trình bày nằm trong `styles.css` của plugin AskDocs.
+   - Sửa tên hàm, hai đoạn vá và sha256 trong `test_plugin_is_the_release_plus_our_patches`.
 3. Giữ `data.json`, và kiểm tra bản mới còn dùng các khoá này:
    - `autoAllowPermissions: false`: luôn hỏi quyền.
    - `autoMentionActiveNote: false`: nếu bật, lệnh `/` có thể bị gửi thành văn bản thường.
    - `presetAgents`, `defaultAgentId`, `nodePath`: bộ cài ghi vào `~/.kb/agents.json`, `kb.py init` trộn vào kho.
 4. Tạo kho mới, mở bằng Obsidian, bấm Trust, thử nút “Nạp tài liệu” và hộp xin quyền.
 5. Sửa số phiên bản và commit trong mục này.
+
+### Font tên agent
+
+Tên agent giữa khung chat dùng Space Grotesk 500, nhúng thẳng trong `styles.css` của plugin AskDocs để máy nào cũng thấy giống nhau mà không cần mạng. Tạo lại: tải `SpaceGrotesk[wght].ttf` và `OFL.txt` từ [google/fonts](https://github.com/google/fonts/tree/main/ofl/spacegrotesk), đổi tên file font thành `sg.ttf`, chạy hai lệnh dưới, rồi thay phần base64 bằng nội dung `sg.woff2` đã mã hoá.
+
+```bash
+uvx --from fonttools fonttools varLib.instancer sg.ttf wght=500 -o sg-500.ttf
+```
+
+```bash
+uvx --from fonttools --with brotli fonttools subset sg-500.ttf --unicodes=20-7E --flavor=woff2 --no-hinting --output-file=sg.woff2
+```
 
 ### Script lint
 
@@ -115,3 +143,6 @@ Sửa `docs/huong-dan.html`, rồi xuất lại PDF và kiểm tra vẫn vừa m
 
 - `vendor/llm-wiki-lint/`: MIT, nvk/llm-wiki.
 - `template/.obsidian/plugins/agent-client/`: Apache-2.0, RAIT-09/obsidian-agent-client.
+- `template/.obsidian/plugins/askdocs/LICENSE-SpaceGrotesk.txt`: OFL 1.1, font Space Grotesk nhúng trong `styles.css`.
+- `template/.obsidian/plugins/askdocs/LICENSE-Lucide.txt`: ISC, icon ngôi sao cho agent chưa có icon riêng, nhúng trong `styles.css`.
+- Icon Claude Code, Codex, Antigravity trong `styles.css` của plugin AskDocs: vẽ lại một màu theo logo của Anthropic, OpenAI, Google. Logo là nhãn hiệu của các hãng đó, không thuộc giấy phép của repo; chỉ dùng để người dùng biết đang chat với AI nào.

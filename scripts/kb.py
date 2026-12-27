@@ -11,7 +11,7 @@
 
 Workspace có docs/ (tài liệu gốc), notes/ (ghi chú tay) và kb/ (kho, có kb/config.md).
 ingest đọc docs/, ghi kb/, không đọc hay ghi gì ngoài workspace.
-check chạy sau khi biên soạn: dựng lại index của kb/wiki/, chạy lint, đối chiếu nguồn của từng bài.
+check chạy sau khi biên soạn: gộp link bị ghi hai lần, dựng lại index của kb/wiki/, chạy lint, đối chiếu nguồn của từng bài.
 
 update thay quy tắc, plugin và cấu hình của workspace bằng bản trong template; docs/, kb/, notes/ giữ nguyên.
 
@@ -762,6 +762,19 @@ def run_lint(kb: Path, lint: Path) -> dict:
         die(f"lint không chạy được: {(r.stderr or r.stdout).strip()[-300:]}")
 
 
+# Bài do bản 0.3.0 trở về trước biên soạn ghi link hai dạng liền nhau: [[ten-bai|Tên]] ([Tên](../topics/ten-bai.md))
+DOUBLE_LINK = re.compile(rb"\[\[([^\]|#\n]+)(?:[|#][^\]\n]*)?\]\] ?\((\[[^\]\n]+\]\((?:[^)\n]*/)?\1\.md(?:#[^)\n]*)?\))\)")
+
+
+def single_links(ws: Path, kb: Path):
+    """Bỏ dạng [[...]] khi ngay sau nó là link Markdown tới cùng bài, để người đọc không thấy tên bài hai lần."""
+    for f in article_files(kb):
+        old = f.read_bytes()
+        new = DOUBLE_LINK.sub(rb"\2", old)
+        if new != old and inside(ws, f):
+            replace(f, new)
+
+
 def cmd_check(folder: str) -> dict:
     ws = open_workspace(folder)
     kb = ws / "kb"
@@ -769,6 +782,7 @@ def cmd_check(folder: str) -> dict:
     if not lint:
         die("không thấy script lint llm-wiki-lint/llm-wiki cạnh kb.py")
     ensure_layout(kb)
+    single_links(ws, kb)
     refresh_wiki(kb)
     refresh_indexes(kb, *names_of(ws), checked=True)
     report = run_lint(kb, lint.resolve())

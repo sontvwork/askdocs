@@ -70,6 +70,7 @@ class Mac:
         self.command("osascript", OSASCRIPT)
         self.command("npm", FAKE_NPM)
         self.command("open", '#!/bin/bash\nprintf "%s\\n" "$*" >>"$STUB/open"\n')
+        self.command("pbcopy", '#!/bin/bash\n[ -f "$STUB/pbcopy-fail" ] && exit 1\ncat >"$STUB/clipboard"\n')
         self.command("curl", "#!/bin/bash\nexit 7\n")  # không test nào được tự tải trình cài từ mạng
         (self.bin / "node").symlink_to(NODE)
         (self.bin / "uv").symlink_to(UV)
@@ -383,9 +384,18 @@ def test_create_workspace_vietnamese_name(installed):
     assert plugin["presetAgents"]["claude-code-acp"].items() >= ours["presetAgents"]["claude-code-acp"].items()
     assert unicodedata.normalize("NFC", ws.name) in (ws / "kb/config.md").read_text("utf-8")
     assert installed.log("open").splitlines() == [f"-R {ws}", "obsidian://choose-vault"]
-    assert "Open folder as vault" in installed.log("dialogs") and "Trust" in installed.log("dialogs")
+    shown = installed.log("dialogs")
+    assert "Open folder as vault" in shown and "Trust" in shown and "Cmd+Shift+G" in shown
+    assert installed.log("clipboard") == str(ws)
     assert installed.run(installed.home / "Desktop" / CREATE, "Từ Desktop").returncode == 0
     assert (installed.home / "KhoTriThuc/Từ Desktop/kb/config.md").is_file()
+
+
+def test_create_without_clipboard_still_tells_how_to_open(installed):
+    (installed.stub / "pbcopy-fail").touch()
+    assert installed.create("Dự án A").returncode == 0
+    shown = installed.log("dialogs")
+    assert "kéo thư mục “Dự án A” từ Finder" in shown and "Cmd+V" not in shown
 
 
 def test_create_asks_again_for_bad_or_taken_names(installed):
@@ -509,6 +519,16 @@ def test_release_contents(release):
     assert not [n for n in names if n.startswith("AskDocs/tests") or n == "AskDocs/AGENTS.md"]
 
 
+def test_release_has_no_trace_of_the_local_build(release):
+    """Người dùng cuối chỉ biết bản public (scripts/local.sh)."""
+    with zipfile.ZipFile(release / "AskDocs.zip") as z:
+        for n in z.namelist():
+            assert not n.endswith("scripts/local.sh") and "local.css" not in n and "kb-ingest-local" not in n, n
+            data = z.read(n)
+            for trace in ("local.sh", "kb-ingest-local", "askdocs-local", "AskDocs LOCAL", "🧪 LOCAL"):
+                assert trace.encode() not in data, f"{n}: {trace}"
+
+
 def test_update_from_obsidian(mac, old_vault, release):
     out = click_update(mac, old_vault, release)
     assert out["available"] == VERSIONS["KIT"] and VERSIONS["KIT"] in out["button"] and out["notices"] == 1
@@ -546,6 +566,72 @@ def test_failed_update_keeps_old_version(mac, old_vault, release, fault):
     else:
         assert {"tampered": "thay đổi", "no-agent": "chưa có trợ lý AI"}[fault] in out["error"] and not out["hidden_after"]
     assert mac.snapshot() == before and mac.log("dialogs") == ""
+
+
+# ---------- kho thử của người phát triển ----------
+
+def local(mac) -> subprocess.CompletedProcess:
+    return mac.run(REPO / "scripts/local.sh")
+
+
+def test_local_build_stays_apart_from_the_public_one(installed):
+    assert installed.create("Dự án A").returncode == 0
+    before = installed.snapshot()
+    r = local(installed)
+    assert r.returncode == 0, r.stderr
+    vault = installed.home / "KhoTriThuc/AskDocs LOCAL"
+    assert "Cmd+Shift+G" in r.stdout and installed.log("clipboard") == str(vault)
+    rel = "KhoTriThuc/AskDocs LOCAL/"
+    assert {k: v for k, v in installed.snapshot().items() if not k.startswith(rel)} == before
+
+    skill = (vault / ".claude/skills/kb-ingest-local/SKILL.md").read_text("utf-8")
+    assert "\nname: kb-ingest-local\n" in skill and ".kb/" not in skill and f'uv run "{REPO}/scripts/kb.py" ingest' in skill
+    settings = json.loads((vault / ".claude/settings.json").read_text("utf-8"))
+    assert settings.pop("skillOverrides") == {"kb-ingest": "off"}
+    assert settings == json.loads((REPO / "template/.claude/settings.json").read_text("utf-8"))
+    assert "bằng skill kb-ingest-local\n" in (vault / "Tổng quan.md").read_text("utf-8")
+    assert json.loads((vault / ".obsidian/appearance.json").read_text("utf-8"))["enabledCssSnippets"] == ["askdocs-local"]
+    css = vault / ".obsidian/snippets/askdocs-local.css"
+    assert f"🧪 LOCAL {VERSIONS['KIT']} · " in css.read_text("utf-8")
+    data = json.loads((vault / ".obsidian/plugins/agent-client/data.json").read_text("utf-8"))
+    assert data["nodePath"] == installed.agents["nodePath"]
+    assert len([f for f in (vault / "docs").rglob("*") if f.is_file()]) == 9
+
+    # Nút “Cập nhật” im lặng dù máy đang có bản mới hơn kho
+    manifest = installed.home / ".kb/manifest.txt"
+    manifest.write_text(manifest.read_text("utf-8").replace(f"version={VERSIONS['KIT']}", "version=99.0.0"), "utf-8")
+    out = click_update(installed, vault, installed.home)
+    assert out["available"] is None and out["button"] is None and out["notices"] == 0 and out["urls"] == []
+
+
+def test_local_build_refreshes_and_keeps_vault_data(installed):
+    assert local(installed).returncode == 0
+    vault = installed.home / "KhoTriThuc/AskDocs LOCAL"
+    (vault / "notes/a.md").write_text("ghi chú", "utf-8")
+    (vault / "docs/moi.md").write_text("tài liệu", "utf-8")
+    css = vault / ".obsidian/snippets/askdocs-local.css"
+    fresh = re.sub(r"\d\d:\d\d", "", css.read_text("utf-8"))
+    for f in (css, vault / "AGENTS.md"):
+        f.write_text("cũ", "utf-8")
+    assert "Cmd+Shift+G" in local(installed).stdout  # Obsidian chưa mở kho này lần nào
+    known = installed.home / "Library/Application Support/obsidian/obsidian.json"
+    known.parent.mkdir(parents=True)
+    known.write_text(json.dumps({"vaults": {"a": {"path": str(vault)}}}), "utf-8")
+    (installed.stub / "clipboard").unlink()
+    r = local(installed)
+    assert r.returncode == 0 and "Reload app" in r.stdout and installed.log("clipboard") == ""
+    assert re.sub(r"\d\d:\d\d", "", css.read_text("utf-8")) == fresh
+    assert (vault / "AGENTS.md").read_bytes() == (REPO / "template/AGENTS.md").read_bytes()
+    assert (vault / "notes/a.md").read_text("utf-8") == "ghi chú" and (vault / "docs/moi.md").is_file()
+
+
+def test_local_build_refuses(mac):
+    assert "chưa cài bản public" in local(mac).stderr
+    mac.agent("claude")
+    assert mac.install().returncode == 0 and mac.create("AskDocs LOCAL").returncode == 0
+    before = mac.snapshot()
+    r = local(mac)
+    assert r.returncode == 1 and "không phải do script này tạo" in r.stderr and mac.snapshot() == before
 
 
 def test_plugin_version_matches_kit():

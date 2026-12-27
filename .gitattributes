@@ -5,6 +5,7 @@
 /CLAUDE.md export-ignore
 /tests export-ignore
 /scripts/release.sh export-ignore
+/scripts/local.sh export-ignore
 /docs/bao-tri.md export-ignore
 /docs/thiet-ke.md export-ignore
 /docs/huong-dan.html export-ignore

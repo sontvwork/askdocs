@@ -16,6 +16,7 @@ Cấu trúc, cách phát hành, cách nâng phiên bản: đọc [docs/bao-tri.m
 - **Dữ liệu người dùng:** cài và cập nhật không bao giờ ghi vào `docs/`, `kb/`, `notes/` của kho.
 - **Quyền:** không nới `template/.claude/settings.json` (hỏi quyền, tắt connector) và `autoAllowPermissions: false`.
 - **Code bên thứ ba:** không sửa `vendor/` và `template/.obsidian/plugins/agent-client/main.js`, trừ đoạn vá đã ghi trong `NOTICE`.
+- **Bản local tách khỏi bản public:** mọi dấu hiệu của bản local chỉ do `scripts/local.sh` thêm lúc chạy, không đưa vào `template/` hay `skills/`.
 - **Hai hệ điều hành:** sửa bộ cài macOS thì sửa cả bản Windows. Script macOS phải chạy được trên bash 3.2.
 - **Hai số phiên bản bằng nhau:** `KIT` trong `installer/versions.txt` và `version` trong `template/.obsidian/plugins/askdocs/manifest.json`.
 
@@ -30,5 +31,7 @@ uv run --no-project --with pytest --with "markitdown[docx,pptx,xlsx,xls,pdf]==0.
 ```bash
 uv run --no-project --with pytest pytest tests/installer -q
 ```
+
+Muốn xem trong Obsidian thật: nhờ người dùng chạy `scripts/local.sh`. Lệnh này chỉ ghi vào kho `~/KhoTriThuc/AskDocs LOCAL`.
 
 Windows, Codex và Antigravity chưa từng chạy thật: nói rõ điều này khi báo kết quả liên quan.

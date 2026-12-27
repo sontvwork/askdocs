@@ -5,3 +5,8 @@ Modified by AskDocs: in main.js, the check that shows "Agent Update Available"
 and "Package Migration Required" (function T0) now returns early. The agent
 adapters are installed and updated by the AskDocs installer in ~/.kb, so the
 suggested "npm install -g" command would not update the copy in use.
+
+Modified by AskDocs: in main.js, a new empty chat shows only the agent's name
+(without a trailing " CLI") instead of "Start a conversation with ...", with the extra class
+"askdocs-agent-name" and the agent's name in the attribute "data-agent". The
+askdocs plugin's styles.css centers it and adds an icon for each agent.

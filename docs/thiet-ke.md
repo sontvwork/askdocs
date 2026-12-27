@@ -32,6 +32,7 @@ Claude Code đã chạy thật. Codex và Antigravity mới tra tài liệu và 
 - Cách gọi chung cho cả ba là gõ “nạp tài liệu”. Giữ cụm này trong mô tả skill.
 - Codex gặp hai skill trùng tên thì không nạp bản nào, nên không đặt thêm bản skill trong kho.
 - Antigravity cắt phần thân skill quá 24.000 byte: giữ `SKILL.md` dưới 15 KB.
+- Giữ toàn bộ hướng dẫn nạp trong một file `SKILL.md`. Tách ra file phụ thì Claude Code hỏi quyền thêm một lần để đọc.
 - `agy` không có trong ứng dụng Antigravity, phải cài CLI riêng.
 - `uv run` có thể vướng sandbox của Codex và Antigravity, vì cần ghi cache ngoài kho và cần mạng lần đầu.
 - Plugin chỉ chuyển câu hỏi xin quyền. Agent không hỏi thì plugin không chặn được.
@@ -39,6 +40,7 @@ Claude Code đã chạy thật. Codex và Antigravity mới tra tài liệu và 
 ## Obsidian
 
 - `obsidian://open?path=` có thể báo “Vault not found” với kho chưa từng mở. Vì vậy “Tạo kho mới” mở màn hình chọn kho để người dùng tự chọn.
+- Cửa sổ chọn thư mục của Obsidian không mở đúng chỗ Finder đang hiện, người dùng không tìm ra kho. Vì vậy script chép sẵn đường dẫn để dán vào.
 - Khung chat không tự hiện sau khi bấm Trust. Nút “Nạp tài liệu” ở trang Tổng quan sẽ mở nó.
 - Agent Client lưu lịch sử chat dạng chữ thường trong kho.
 
@@ -63,6 +65,9 @@ Dùng bộ mẫu trong [tests/samples](../tests/samples/README.md). Cột cuối
 **Chưa thử thật**
 
 - Nút “Cập nhật” và trang Tổng quan mới trong Obsidian.
+- Tên agent chìm giữa khung chat, và việc ẩn `AGENTS`, `CLAUDE` khỏi cây thư mục, trong Obsidian.
+- Nạp lại sau khi gộp hướng dẫn vào `SKILL.md`: hộp xin quyền thừa đã hết chưa.
+- Mở kho mới bằng cách dán đường dẫn vào cửa sổ chọn thư mục.
 - Codex, Antigravity, Windows.
 - Mở file `.command` lấy từ zip tải về trên một máy Mac khác.
 - MCP mà người dùng tự cài trên máy có lọt vào phiên hỏi đáp không. `disableClaudeAiConnectors` chỉ tắt connector của tài khoản.
@@ -70,9 +75,6 @@ Dùng bộ mẫu trong [tests/samples](../tests/samples/README.md). Cột cuối
 **Cần tinh chỉnh**
 
 - Ảnh bước 3 trong hướng dẫn PDF còn là trang Tổng quan cũ.
-- Lượt nạp xin quyền thừa một lần để đọc `references/compile.md`. Có thể gộp vào `SKILL.md`.
-- Link giữa các bài hiện hai lần cạnh nhau.
-- `AGENTS` và `CLAUDE` lộ trong cây thư mục, người dùng dễ sửa nhầm.
 - Model và effort mặc định mới đặt cho Claude Code.
 - Agent cài thêm sau chỉ vào kho cũ khi chạy `kb.py update`.
 - Bộ kết nối Codex nặng 583 MB vì kèm sẵn codex. Có thể dùng bản trên máy, chưa thử.
